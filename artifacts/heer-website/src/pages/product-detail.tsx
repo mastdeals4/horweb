@@ -150,13 +150,19 @@ export default function ProductDetailPage() {
       }
 
       if (isB2B && profile?.id) {
-        // profile.id IS the customers.id — query the rate card directly.
+        // profile.id IS the customers.id. Respect effective_from/effective_to
+        // windows so an expired rate card never overrides selling_price.
+        const today = new Date().toISOString().slice(0, 10);
         const { data: rateRow } = await supabase
           .from("customer_rate_cards")
           .select("rate")
           .eq("customer_id", profile.id)
           .eq("product_id", raw.products.id)
           .eq("is_active", true)
+          .or(`effective_from.is.null,effective_from.lte.${today}`)
+          .or(`effective_to.is.null,effective_to.gte.${today}`)
+          .order("effective_from", { ascending: false, nullsFirst: false })
+          .limit(1)
           .maybeSingle();
         setB2bRate((rateRow as { rate: number } | null)?.rate ?? null);
       } else {

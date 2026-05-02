@@ -12,6 +12,10 @@ if (!supabaseUrl || !supabaseAnonKey) {
 
 export const supabase: SupabaseClient = createClient(supabaseUrl, supabaseAnonKey);
 
+// Database type — verified against the live ERP schema (project gtyxjbpbsvzdqfiamnvh)
+// on 2026-05-02 by querying the live REST API. Only fields the website actually
+// reads/writes are typed; ERP-only columns (godown_id, ship_to_*, journal,
+// company_id, etc.) exist on the rows but are intentionally not surfaced here.
 export type Database = {
   public: {
     Tables: {
@@ -27,12 +31,7 @@ export type Database = {
           stock_quantity: number | null;
           low_stock_alert: number | null;
           description: string | null;
-          short_description: string | null;
           image_url: string | null;
-          images: string[] | null;
-          specs: Record<string, string | number | boolean> | null;
-          tags: string[] | null;
-          show_on_website: boolean | null;
           product_type: string | null;
           gemstone_details: Record<string, unknown> | null;
           is_active: boolean;
@@ -44,17 +43,6 @@ export type Database = {
           company_id: string | null;
           created_at: string;
           updated_at: string;
-        };
-      };
-      product_images: {
-        Row: {
-          id: string;
-          product_id: string;
-          url: string;
-          alt_text: string | null;
-          sort_order: number;
-          is_primary: boolean;
-          created_at: string;
         };
       };
       product_variants: {
@@ -88,8 +76,8 @@ export type Database = {
         };
       };
       // ─── customers is the SOURCE OF TRUTH for the website's "user profile" ───
-      // Website users link to a customers row by email match. user_profiles in
-      // this DB is for ERP staff/admin only.
+      // Website users link to a customers row by email. user_profiles in this DB
+      // is for ERP staff/admin only (verified: 7 cols, role/display_name/username).
       customers: {
         Row: {
           id: string;
@@ -127,7 +115,10 @@ export type Database = {
           customer_id: string;
           product_id: string;
           rate: number;
+          effective_from: string | null;   // YYYY-MM-DD
+          effective_to: string | null;     // YYYY-MM-DD; null = no end
           is_active: boolean;
+          notes: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -161,6 +152,9 @@ export type Database = {
           customer_name: string | null;
           customer_phone: string | null;
           customer_address: string | null;
+          customer_city: string | null;
+          customer_state: string | null;
+          customer_pincode: string | null;
           so_date: string;
           delivery_date: string | null;
           status: string;
@@ -267,8 +261,8 @@ export type Database = {
           created_at: string;
         };
       };
-      // ERP staff/admin only — website does NOT use this for customer profiles.
-      // Kept here only because some queries may inspect role for admin tooling.
+      // ERP staff/admin only — website never reads/writes this. Verified columns
+      // (only 7): id, role, display_name, email, created_at, updated_at, username.
       user_profiles: {
         Row: {
           id: string;

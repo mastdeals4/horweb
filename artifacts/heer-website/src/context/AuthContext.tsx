@@ -30,10 +30,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   async function fetchProfile(email: string) {
+    const trimmed = email.trim().toLowerCase();
+    if (!trimmed) {
+      setProfile(null);
+      return;
+    }
+    // Case-insensitive email match. ERP data has many customers with empty-string
+    // emails ("" not NULL), so an exact "eq" lookup is fine — empty rows simply
+    // don't match a real signed-in user's email.
     const { data } = await supabase
       .from("customers")
       .select("*")
-      .eq("email", email)
+      .ilike("email", trimmed)
+      .limit(1)
       .maybeSingle() as { data: CustomerProfile | null; error: unknown };
     setProfile(data ?? null);
   }

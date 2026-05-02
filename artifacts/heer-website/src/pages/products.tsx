@@ -138,17 +138,18 @@ export default function ProductsPage() {
     }
     let cancelled = false;
     (async () => {
+      const today = new Date().toISOString().slice(0, 10);
       const { data } = await supabase
         .from("customer_rate_cards")
-        .select("product_id, rate")
+        .select("product_id, rate, effective_from, effective_to")
         .eq("customer_id", profile.id)
         .eq("is_active", true)
         .in("product_id", products.map((p) => p.id));
       if (cancelled) return;
       const map: Record<string, number> = {};
-      ((data ?? []) as { product_id: string; rate: number }[]).forEach((r) => {
-        map[r.product_id] = r.rate;
-      });
+      ((data ?? []) as { product_id: string; rate: number; effective_from: string | null; effective_to: string | null }[])
+        .filter((r) => (!r.effective_from || r.effective_from <= today) && (!r.effective_to || r.effective_to >= today))
+        .forEach((r) => { map[r.product_id] = r.rate; });
       setB2bRates(map);
     })();
     return () => {
