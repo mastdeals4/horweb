@@ -68,7 +68,7 @@ export default function ProductDetailPage() {
   const [inquiryOpen, setInquiryOpen] = useState(false);
   const [zoomActive, setZoomActive] = useState(false);
 
-  const isB2B = profile?.customer_type === "B2B" || profile?.role === "B2B";
+  const isB2B = profile?.category === "B2B";
 
   useEffect(() => {
     if (!slug) return;
@@ -149,23 +149,18 @@ export default function ProductDetailPage() {
         setRelated((relData as unknown as RelatedProduct[]) ?? []);
       }
 
-      if (isB2B && profile) {
-        try {
-          const { data: rpcData } = await supabase.rpc("get_b2b_rate", {
-            p_product_id: raw.products.id,
-            p_user_id: profile.id,
-          });
-          setB2bRate(typeof rpcData === "number" ? rpcData : null);
-        } catch {
-          const { data: rateRows } = await supabase
-            .from("customer_rate_cards")
-            .select("rate, customers!inner(email)")
-            .eq("product_id", raw.products.id)
-            .limit(1);
-          if (rateRows && rateRows.length > 0) {
-            setB2bRate((rateRows[0] as { rate: number }).rate);
-          }
-        }
+      if (isB2B && profile?.id) {
+        // profile.id IS the customers.id — query the rate card directly.
+        const { data: rateRow } = await supabase
+          .from("customer_rate_cards")
+          .select("rate")
+          .eq("customer_id", profile.id)
+          .eq("product_id", raw.products.id)
+          .eq("is_active", true)
+          .maybeSingle();
+        setB2bRate((rateRow as { rate: number } | null)?.rate ?? null);
+      } else {
+        setB2bRate(null);
       }
 
       setLoading(false);

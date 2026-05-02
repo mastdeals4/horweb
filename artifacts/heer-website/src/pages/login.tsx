@@ -24,7 +24,6 @@ export default function LoginPage() {
   const [regEmail, setRegEmail] = useState("");
   const [regPassword, setRegPassword] = useState("");
   const [regCity, setRegCity] = useState("");
-  const [regGst, setRegGst] = useState("");
   const [regLoading, setRegLoading] = useState(false);
   const [regError, setRegError] = useState("");
   const [regSuccess, setRegSuccess] = useState(false);
@@ -69,18 +68,21 @@ export default function LoginPage() {
     }
 
     if (data.user) {
-      const pendingB2b = regGst.trim().length > 0;
-      await supabase.from("user_profiles").upsert({
-        user_id: data.user.id,
-        email: regEmail,
-        name: regName,
-        phone: regPhone,
-        city: regCity || null,
-        gst_number: regGst.trim() || null,
-        pending_b2b: pendingB2b,
-        customer_type: "B2C",
-        role: "customer",
-      });
+      // Try to upsert a customers row for the website signup. Backend may also
+      // do this via an auth trigger — if it does, this becomes a no-op.
+      // If RLS blocks it, the auth.users metadata still has the data so admin
+      // can create the customer record manually.
+      await supabase.from("customers").upsert(
+        {
+          email: regEmail,
+          name: regName,
+          phone: regPhone,
+          city: regCity || null,
+          category: "B2C",
+          is_active: true,
+        },
+        { onConflict: "email" },
+      );
     }
 
     setRegSuccess(true);
@@ -277,25 +279,6 @@ export default function LoginPage() {
                         </button>
                       </div>
                     </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="reg-gst">
-                        GST Number <span className="text-heer-muted font-normal">(optional — for B2B pricing)</span>
-                      </Label>
-                      <Input
-                        id="reg-gst"
-                        value={regGst}
-                        onChange={(e) => setRegGst(e.target.value)}
-                        placeholder="22AAAAA0000A1Z5"
-                        data-testid="input-reg-gst"
-                        autoComplete="off"
-                      />
-                      {regGst.trim() && (
-                        <p className="text-xs font-body text-heer-gold">
-                          ✦ Your account will be flagged for B2B pricing review.
-                        </p>
-                      )}
-                    </div>
-
                     {regError && (
                       <p className="text-red-600 text-sm font-body bg-red-50 px-3 py-2 rounded-lg" data-testid="text-reg-error">
                         {regError}

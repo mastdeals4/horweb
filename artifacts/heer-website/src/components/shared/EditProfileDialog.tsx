@@ -6,6 +6,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
   DialogContent,
@@ -26,7 +27,9 @@ export function EditProfileDialog({ open, onOpenChange }: EditProfileDialogProps
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [city, setCity] = useState("");
-  const [gstNumber, setGstNumber] = useState("");
+  const [state, setState] = useState("");
+  const [pincode, setPincode] = useState("");
+  const [address, setAddress] = useState("");
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -34,7 +37,9 @@ export function EditProfileDialog({ open, onOpenChange }: EditProfileDialogProps
       setName(profile?.name ?? "");
       setPhone(profile?.phone ?? "");
       setCity(profile?.city ?? "");
-      setGstNumber(profile?.gst_number ?? "");
+      setState(profile?.state ?? "");
+      setPincode(profile?.pincode ?? "");
+      setAddress(profile?.address ?? "");
     }
   }, [open, profile]);
 
@@ -42,28 +47,45 @@ export function EditProfileDialog({ open, onOpenChange }: EditProfileDialogProps
     if (!user?.email) return;
     setSaving(true);
 
-    const { error } = await supabase
-      .from("user_profiles")
-      .update({
-        name: name.trim() || null,
-        phone: phone.trim() || null,
-        city: city.trim() || null,
-        gst_number: gstNumber.trim() || null,
-      })
-      .eq("email", user.email);
+    const payload = {
+      name: name.trim() || profile?.name || (user.email?.split("@")[0] ?? "Customer"),
+      phone: phone.trim() || null,
+      city: city.trim() || null,
+      state: state.trim() || null,
+      pincode: pincode.trim() || null,
+      address: address.trim() || null,
+    };
+
+    let rawError: unknown = null;
+
+    if (profile?.id) {
+      // Existing customer — update by id.
+      const res = await supabase
+        .from("customers")
+        .update(payload)
+        .eq("id", profile.id);
+      rawError = res.error;
+    } else {
+      // No customer row yet — try to create one for this signed-in email.
+      const res = await supabase
+        .from("customers")
+        .insert({ ...payload, email: user.email, category: "B2C", is_active: true });
+      rawError = res.error;
+    }
 
     setSaving(false);
 
-    if (error) {
-      const isMissingColumn =
-        error.message?.toLowerCase().includes("column") ||
-        error.code === "42703" ||
-        error.code === "PGRST204";
+    if (rawError) {
+      const error = rawError as { code?: string; message?: string };
+      const isPermission =
+        error.code === "42501" || // insufficient_privilege
+        error.code === "PGRST301" || // RLS
+        (error.message ?? "").toLowerCase().includes("policy");
       toast({
-        title: isMissingColumn ? "Backend setup required" : "Could not save",
-        description: isMissingColumn
-          ? "Profile fields aren't ready in the database yet. Please ask your admin to add the required columns to user_profiles."
-          : error.message,
+        title: isPermission ? "Backend setup required" : "Could not save",
+        description: isPermission
+          ? "Your account isn't allowed to update customer details yet. Please ask your admin to enable customer self-service in the database."
+          : (error.message ?? "Something went wrong."),
         variant: "destructive",
       });
       return;
@@ -80,7 +102,7 @@ export function EditProfileDialog({ open, onOpenChange }: EditProfileDialogProps
         <DialogHeader>
           <DialogTitle className="font-heading text-2xl text-heer-text">Edit Profile</DialogTitle>
           <DialogDescription className="font-body text-heer-muted">
-            Update your contact details below.
+            Update your contact and shipping details below.
           </DialogDescription>
         </DialogHeader>
 
@@ -96,41 +118,64 @@ export function EditProfileDialog({ open, onOpenChange }: EditProfileDialogProps
             />
           </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="profile-phone" className="font-accent text-heer-text">Phone</Label>
-            <Input
-              id="profile-phone"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="10-digit mobile number"
-              data-testid="input-edit-phone"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="profile-city" className="font-accent text-heer-text">City</Label>
-            <Input
-              id="profile-city"
-              value={city}
-              onChange={(e) => setCity(e.target.value)}
-              placeholder="Your city"
-              data-testid="input-edit-city"
-            />
-          </div>
-
-          {(profile?.customer_type === "B2B" || profile?.role === "B2B") && (
+          <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="profile-gst" className="font-accent text-heer-text">GST Number</Label>
+              <Label htmlFor="profile-phone" className="font-accent text-heer-text">Phone</Label>
               <Input
-                id="profile-gst"
-                value={gstNumber}
-                onChange={(e) => setGstNumber(e.target.value.toUpperCase())}
-                placeholder="22AAAAA0000A1Z5"
-                maxLength={15}
-                data-testid="input-edit-gst"
+                id="profile-phone"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="10-digit mobile"
+                data-testid="input-edit-phone"
               />
             </div>
-          )}
+            <div className="space-y-1.5">
+              <Label htmlFor="profile-pincode" className="font-accent text-heer-text">Pincode</Label>
+              <Input
+                id="profile-pincode"
+                value={pincode}
+                onChange={(e) => setPincode(e.target.value)}
+                placeholder="400001"
+                maxLength={6}
+                data-testid="input-edit-pincode"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="profile-address" className="font-accent text-heer-text">Address</Label>
+            <Textarea
+              id="profile-address"
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+              placeholder="Street address"
+              rows={2}
+              data-testid="input-edit-address"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="profile-city" className="font-accent text-heer-text">City</Label>
+              <Input
+                id="profile-city"
+                value={city}
+                onChange={(e) => setCity(e.target.value)}
+                placeholder="Your city"
+                data-testid="input-edit-city"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="profile-state" className="font-accent text-heer-text">State</Label>
+              <Input
+                id="profile-state"
+                value={state}
+                onChange={(e) => setState(e.target.value)}
+                placeholder="Your state"
+                data-testid="input-edit-state"
+              />
+            </div>
+          </div>
         </div>
 
         <DialogFooter className="gap-2 sm:gap-2">

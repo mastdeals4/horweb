@@ -35,7 +35,7 @@ export function ProductCard({
   const { profile } = useAuth();
   const [inquiryOpen, setInquiryOpen] = useState(false);
 
-  const isB2B = profile?.customer_type === "B2B" || profile?.role === "B2B";
+  const isB2B = profile?.category === "B2B";
   const price = isB2B ? b2bRate : sellingPrice;
   const hasPrice = price != null && price > 0;
 

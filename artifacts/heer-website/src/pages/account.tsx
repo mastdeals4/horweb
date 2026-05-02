@@ -6,7 +6,6 @@ import {
   MapPin,
   Package,
   MessageCircle,
-  Shield,
   LogOut,
   Pencil,
   FileText,
@@ -114,13 +113,8 @@ export default function AccountPage() {
       setDataLoading(true);
       const userEmail = user!.email!;
 
-      // Look up the customer record by email — orders / invoices / challans are linked to customers, not user_profiles.
-      const { data: customerRow } = await supabase
-        .from("customers")
-        .select("id")
-        .eq("email", userEmail)
-        .maybeSingle();
-      const cId = (customerRow as { id: string } | null)?.id ?? null;
+      // The auth profile IS the customers row. Use its id directly.
+      const cId = profile?.id ?? null;
       if (cancelled) return;
       setCustomerId(cId);
 
@@ -178,7 +172,7 @@ export default function AccountPage() {
     return () => {
       cancelled = true;
     };
-  }, [user?.email]);
+  }, [user?.email, profile?.id]);
 
   if (loading) {
     return (
@@ -192,7 +186,7 @@ export default function AccountPage() {
 
   if (!user) return null;
 
-  const isB2B = profile?.customer_type === "B2B" || profile?.role === "B2B";
+  const isB2B = profile?.category === "B2B";
   const displayName = profile?.name ?? user.email?.split("@")[0] ?? "User";
 
   return (
@@ -232,9 +226,6 @@ export default function AccountPage() {
                   <Badge variant={isB2B ? "default" : "secondary"} data-testid="badge-customer-type">
                     {isB2B ? "B2B" : "B2C"}
                   </Badge>
-                  {profile?.pending_b2b && (
-                    <Badge variant="gold" data-testid="badge-pending-b2b">B2B Pending</Badge>
-                  )}
                 </div>
               </div>
 
@@ -250,25 +241,15 @@ export default function AccountPage() {
                 />
                 <DetailRow
                   icon={<MapPin className="w-4 h-4" />}
-                  value={profile?.city ?? "Add city"}
-                  muted={!profile?.city}
+                  value={
+                    profile?.city || profile?.state
+                      ? [profile?.city, profile?.state].filter(Boolean).join(", ")
+                      : "Add city"
+                  }
+                  muted={!profile?.city && !profile?.state}
                   testId="text-profile-city"
                 />
-                {isB2B && (
-                  <DetailRow
-                    icon={<Shield className="w-4 h-4" />}
-                    value={profile?.gst_number ?? "Add GST number"}
-                    muted={!profile?.gst_number}
-                    testId="text-profile-gst"
-                  />
-                )}
               </div>
-
-              {profile?.pending_b2b && (
-                <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs font-body text-amber-700">
-                  Your B2B account is under review. We'll contact you within 24-48 hours.
-                </div>
-              )}
 
               <Button
                 variant="outline"

@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { useSearchParams, Link } from "react-router-dom";
 import { Search, SlidersHorizontal, X, ChevronDown, ChevronUp } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { useAuth } from "@/context/AuthContext";
 import { Layout } from "@/components/layout/Layout";
 import { ProductCard } from "@/components/shared/ProductCard";
 import { Button } from "@/components/ui/button";
@@ -56,10 +57,14 @@ function FilterSection({
 
 export default function ProductsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const { profile } = useAuth();
   const [products, setProducts] = useState<Product[]>([]);
+  const [b2bRates, setB2bRates] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [search, setSearch] = useState(searchParams.get("q") ?? "");
+
+  const isB2B = profile?.category === "B2B";
 
   const selectedCategories = searchParams.getAll("category");
   const selectedDirections = searchParams.getAll("direction");
@@ -124,6 +129,32 @@ export default function ProductsPage() {
     }
     fetchProducts();
   }, [searchParams, search]);
+
+  // Fetch B2B rate cards for the visible products (only for B2B customers).
+  useEffect(() => {
+    if (!isB2B || !profile?.id || products.length === 0) {
+      setB2bRates({});
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      const { data } = await supabase
+        .from("customer_rate_cards")
+        .select("product_id, rate")
+        .eq("customer_id", profile.id)
+        .eq("is_active", true)
+        .in("product_id", products.map((p) => p.id));
+      if (cancelled) return;
+      const map: Record<string, number> = {};
+      ((data ?? []) as { product_id: string; rate: number }[]).forEach((r) => {
+        map[r.product_id] = r.rate;
+      });
+      setB2bRates(map);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isB2B, profile?.id, products]);
 
   const activeFilterCount = selectedCategories.length + selectedDirections.length + selectedBenefits.length;
 
@@ -349,6 +380,7 @@ export default function ProductsPage() {
                       category={p.category}
                       sellingPrice={p.selling_price}
                       vastuDirection={p.product_web_meta?.vastu_direction}
+                      b2bRate={b2bRates[p.id] ?? null}
                     />
                   ))}
                 </div>

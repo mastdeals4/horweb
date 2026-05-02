@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, Shield, Star, Truck, Headphones, Sparkles, CheckCircle } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { useAuth } from "@/context/AuthContext";
 import { Layout } from "@/components/layout/Layout";
 import { ProductCard } from "@/components/shared/ProductCard";
 import { Button } from "@/components/ui/button";
@@ -91,8 +92,12 @@ const STEPS = [
 ];
 
 export default function HomePage() {
+  const { profile } = useAuth();
   const [products, setProducts] = useState<FeaturedProduct[]>([]);
+  const [b2bRates, setB2bRates] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
+
+  const isB2B = profile?.category === "B2B";
 
   useEffect(() => {
     supabase
@@ -103,6 +108,32 @@ export default function HomePage() {
       .limit(8)
       .then(({ data }) => { setProducts((data as unknown as FeaturedProduct[]) ?? []); setLoading(false); });
   }, []);
+
+  // Fetch B2B rate cards for the featured products (only for B2B customers).
+  useEffect(() => {
+    if (!isB2B || !profile?.id || products.length === 0) {
+      setB2bRates({});
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      const { data } = await supabase
+        .from("customer_rate_cards")
+        .select("product_id, rate")
+        .eq("customer_id", profile.id)
+        .eq("is_active", true)
+        .in("product_id", products.map((p) => p.id));
+      if (cancelled) return;
+      const map: Record<string, number> = {};
+      ((data ?? []) as { product_id: string; rate: number }[]).forEach((r) => {
+        map[r.product_id] = r.rate;
+      });
+      setB2bRates(map);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isB2B, profile?.id, products]);
 
   return (
     <Layout>
@@ -271,7 +302,7 @@ export default function HomePage() {
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4" data-testid="grid-featured-products">
               {products.map(p=>(
-                <ProductCard key={p.id} id={p.id} name={p.name} slug={p.product_web_meta?.slug??p.id} tagline={p.product_web_meta?.tagline} imageUrl={p.image_url} category={p.category} sellingPrice={p.selling_price} vastuDirection={p.product_web_meta?.vastu_direction} />
+                <ProductCard key={p.id} id={p.id} name={p.name} slug={p.product_web_meta?.slug??p.id} tagline={p.product_web_meta?.tagline} imageUrl={p.image_url} category={p.category} sellingPrice={p.selling_price} vastuDirection={p.product_web_meta?.vastu_direction} b2bRate={b2bRates[p.id] ?? null} />
               ))}
             </div>
           )}

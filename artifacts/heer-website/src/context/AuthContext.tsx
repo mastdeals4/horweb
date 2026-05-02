@@ -2,12 +2,14 @@ import { createContext, useContext, useEffect, useState, ReactNode } from "react
 import { Session, User } from "@supabase/supabase-js";
 import { supabase, Database } from "@/lib/supabase";
 
-type UserProfile = Database["public"]["Tables"]["user_profiles"]["Row"];
+// The website's "profile" IS a customers-table record. user_profiles is for
+// ERP staff/admin only — website customers live in `customers`, linked by email.
+export type CustomerProfile = Database["public"]["Tables"]["customers"]["Row"];
 
 interface AuthContextValue {
   session: Session | null;
   user: User | null;
-  profile: UserProfile | null;
+  profile: CustomerProfile | null;
   loading: boolean;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
@@ -24,15 +26,15 @@ const AuthContext = createContext<AuthContextValue>({
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
-  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [profile, setProfile] = useState<CustomerProfile | null>(null);
   const [loading, setLoading] = useState(true);
 
   async function fetchProfile(email: string) {
     const { data } = await supabase
-      .from("user_profiles")
+      .from("customers")
       .select("*")
       .eq("email", email)
-      .maybeSingle() as { data: UserProfile | null; error: unknown };
+      .maybeSingle() as { data: CustomerProfile | null; error: unknown };
     setProfile(data ?? null);
   }
 
