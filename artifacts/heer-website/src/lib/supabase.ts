@@ -20,14 +20,30 @@ export type Database = {
           id: string;
           name: string;
           description: string | null;
+          short_description: string | null;
           selling_price: number | null;
           category: string | null;
           sku: string | null;
           unit: string | null;
           image_url: string | null;
+          images: string[] | null;
+          specs: Record<string, string | number | boolean> | null;
+          tags: string[] | null;
+          show_on_website: boolean | null;
           is_active: boolean;
           created_at: string;
           updated_at: string;
+        };
+      };
+      product_images: {
+        Row: {
+          id: string;
+          product_id: string;
+          url: string;
+          alt_text: string | null;
+          sort_order: number;
+          is_primary: boolean;
+          created_at: string;
         };
       };
       product_variants: {
@@ -100,6 +116,29 @@ export type Database = {
           id: string;
           customer_id: string;
           total_amount: number;
+          status: string;
+          created_at: string;
+        };
+      };
+      invoices: {
+        Row: {
+          id: string;
+          customer_id: string;
+          invoice_number: string;
+          total_amount: number;
+          paid_amount: number;
+          status: string;
+          invoice_date: string;
+          due_date: string | null;
+          created_at: string;
+        };
+      };
+      delivery_challans: {
+        Row: {
+          id: string;
+          customer_id: string;
+          challan_number: string;
+          tracking_number: string | null;
           status: string;
           created_at: string;
         };
