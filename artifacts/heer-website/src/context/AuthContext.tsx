@@ -30,7 +30,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   async function fetchProfile(email: string) {
     const { data } = await supabase
       .from("user_profiles")
-      .select("id, email, role, created_at, updated_at")
+      .select("*")
       .eq("email", email)
       .maybeSingle() as { data: UserProfile | null; error: unknown };
     setProfile(data ?? null);

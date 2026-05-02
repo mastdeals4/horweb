@@ -1,0 +1,8 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "uvqqknHVZbaONT-ep7pE6"
+uri = "file://BACKEND_REQUIREMENTS.md"
+type = "text"
+title = "Backend Requirements — for your ERP team"
