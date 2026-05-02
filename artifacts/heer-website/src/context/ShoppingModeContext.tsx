@@ -33,10 +33,10 @@ export function ShoppingModeProvider({ children }: { children: ReactNode }) {
           .from("settings")
           .select("key, value")
           .eq("key", "shopping_mode")
-          .maybeSingle();
+          .maybeSingle() as { data: { key: string; value: string } | null; error: unknown };
 
         if (error) {
-          console.warn("Could not fetch shopping_mode setting:", error.message);
+          console.warn("Could not fetch shopping_mode setting:", (error as { message?: string })?.message);
           setIsShoppingMode(false);
         } else {
           const val = data?.value === "on";

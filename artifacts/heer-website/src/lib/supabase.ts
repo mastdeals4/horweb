@@ -20,20 +20,24 @@ export type Database = {
           id: string;
           name: string;
           description: string | null;
-          retail_price: number | null;
+          selling_price: number | null;
           category: string | null;
-          material: string | null;
+          sku: string | null;
+          unit: string | null;
           image_url: string | null;
+          is_active: boolean;
           created_at: string;
+          updated_at: string;
         };
       };
       product_variants: {
         Row: {
           id: string;
           product_id: string;
-          size: string | null;
-          material: string | null;
+          name: string | null;
           sku: string | null;
+          selling_price: number | null;
+          is_active: boolean;
         };
       };
       product_web_meta: {
@@ -48,6 +52,19 @@ export type Database = {
           where_to_use: string | null;
           expected_results: string | null;
           is_published: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          product_id: string;
+          slug: string;
+          tagline?: string | null;
+          vastu_direction?: string[] | null;
+          vastu_benefit?: string[] | null;
+          placement_note?: string | null;
+          where_to_use?: string | null;
+          expected_results?: string | null;
+          is_published?: boolean;
         };
       };
       customers: {
@@ -56,9 +73,8 @@ export type Database = {
           name: string;
           email: string | null;
           phone: string | null;
-          customer_type: "B2C" | "B2B";
           city: string | null;
-          gst_number: string | null;
+          created_at: string;
         };
       };
       customer_rate_cards: {
@@ -66,7 +82,7 @@ export type Database = {
           id: string;
           customer_id: string;
           product_id: string;
-          price: number;
+          rate: number;
         };
       };
       settings: {
@@ -74,6 +90,16 @@ export type Database = {
           key: string;
           value: string;
           updated_at: string;
+        };
+        Insert: {
+          key: string;
+          value: string;
+          updated_at?: string;
+        };
+        Update: {
+          key?: string;
+          value?: string;
+          updated_at?: string;
         };
       };
       inquiry_leads: {
@@ -112,22 +138,10 @@ export type Database = {
       user_profiles: {
         Row: {
           id: string;
-          user_id: string;
-          name: string | null;
-          phone: string | null;
-          city: string | null;
-          customer_type: "B2C" | "B2B";
-          pending_b2b: boolean;
-          gst_number: string | null;
-        };
-        Insert: {
-          user_id: string;
-          name?: string | null;
-          phone?: string | null;
-          city?: string | null;
-          customer_type?: "B2C" | "B2B";
-          pending_b2b?: boolean;
-          gst_number?: string | null;
+          email: string;
+          role: string;
+          created_at: string;
+          updated_at: string;
         };
       };
     };
