@@ -1,17 +1,8 @@
 import { createContext, useContext, useEffect, useState, ReactNode } from "react";
 import { Session, User } from "@supabase/supabase-js";
-import { supabase } from "@/lib/supabase";
+import { supabase, Database } from "@/lib/supabase";
 
-interface UserProfile {
-  id: string;
-  user_id: string;
-  name: string | null;
-  phone: string | null;
-  city: string | null;
-  customer_type: "B2C" | "B2B";
-  pending_b2b: boolean;
-  gst_number: string | null;
-}
+type UserProfile = Database["public"]["Tables"]["user_profiles"]["Row"];
 
 interface AuthContextValue {
   session: Session | null;
@@ -36,32 +27,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
 
-  async function fetchProfile(userId: string) {
+  async function fetchProfile(email: string) {
     const { data } = await supabase
       .from("user_profiles")
-      .select("*")
-      .eq("user_id", userId)
+      .select("id, email, role, created_at, updated_at")
+      .eq("email", email)
       .maybeSingle();
-    setProfile(data as UserProfile | null);
+    setProfile(data ?? null);
   }
 
   async function refreshProfile() {
-    if (session?.user) {
-      await fetchProfile(session.user.id);
-    }
+    const email = session?.user?.email;
+    if (email) await fetchProfile(email);
   }
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session: s } }) => {
       setSession(s);
-      if (s?.user) fetchProfile(s.user.id);
+      if (s?.user?.email) fetchProfile(s.user.email);
       setLoading(false);
     });
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, s) => {
       setSession(s);
-      if (s?.user) {
-        fetchProfile(s.user.id);
+      if (s?.user?.email) {
+        fetchProfile(s.user.email);
       } else {
         setProfile(null);
       }
