@@ -42,7 +42,8 @@ See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and pa
 - `/products/:slug` — Product detail: 2-col layout, tabs (where-to-use/results/placement), price block, inquiry modal
 - `/vastu-guide` — 8 expandable direction accordion cards + FAQ accordion
 - `/login` — Two-tab login/register with Supabase Auth (no GST capture; signup upserts a `customers` row)
-- `/account` — Protected route: profile (backed by `customers` row matched by email), inquiry history, orders / invoices / delivery challans
+- `/account` — Protected route: profile (backed by `customers` row matched by email), inquiry history, orders / invoices / delivery challans; shows "Admin Settings" link when the matching `user_profiles.role` is `admin` or `staff`
+- `/admin/settings` — Admin-only page to toggle `settings.shopping_mode` (ON/OFF) via Supabase RLS-protected upsert
 
 #### Shared Components
 - `Layout` — wraps all pages (Navbar + Footer + WhatsApp sticky button)
@@ -53,10 +54,12 @@ See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and pa
 - `ProductCard` — Shopping Mode-aware product card with price display and CTA logic
 
 #### Key Business Logic
-- **Shopping Mode**: fetched from `settings.shopping_mode` in Supabase; cached 60s
-- **Price display**: OFF = no prices; ON + B2C = `selling_price`; ON + B2B = `customer_rate_cards.rate` (per customer + product) or "Contact for Price"
+- **Shopping Mode**: fetched from `settings.shopping_mode` in Supabase; cached 60s. Currently seeded to `'on'`. Toggled either via `/admin/settings` (admin/staff only) or directly in the Supabase dashboard.
+- **Price display**: OFF = no prices everywhere (list + detail show "Price on Request"); ON + B2C = `selling_price`; ON + B2B = `customer_rate_cards.rate` (per customer + product) or "Contact for Price"
 - **B2B detection**: `profile.category === "B2B"` (profile = a `customers` row, fetched in `AuthContext` by matching `auth.user.email`)
-- **Customer profile source of truth**: `customers` table (matched by email). `user_profiles` is for ERP staff/admin only — the website does NOT use it.
+- **Customer profile source of truth**: `customers` table (matched by email). `user_profiles` is for ERP staff/admin only — the website does NOT use it for the storefront, but `/admin/settings` does a one-off `user_profiles` lookup by email to gate the admin UI.
+- **Admin RLS**: `settings_admin_update` / `settings_admin_insert` policies allow `user_profiles.role IN ('admin','staff')` to upsert the `settings` row from the website using the user's JWT (no service-role key on the client).
+- **B2B test seed (idempotent in `supabase-migrations.sql`)**: `customers` row `b2btest@heer.test` with `category='B2B'`, plus a `customer_rate_cards` row of ₹21,700 against the canonical W ling Bhairavi Big 2Feet product (or the first active priced product as fallback). B2C list ₹31,000.
 - **GST**: not collected or displayed anywhere on the website (the `customers.gstin` column stays for ERP invoicing only).
 
 #### Supabase Tables Used

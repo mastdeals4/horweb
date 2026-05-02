@@ -6,6 +6,7 @@ import {
   MapPin,
   Package,
   MessageCircle,
+  ShieldCheck,
   LogOut,
   Pencil,
   FileText,
@@ -98,12 +99,36 @@ export default function AccountPage() {
   const [customerId, setCustomerId] = useState<string | null>(null);
   const [dataLoading, setDataLoading] = useState(true);
   const [editOpen, setEditOpen] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
     if (!loading && !user) {
       navigate("/login", { state: { from: "/account" } });
     }
   }, [user, loading, navigate]);
+
+  // Check whether this auth user has an admin/staff role in user_profiles
+  // (separate from the customers-table profile used elsewhere on this page).
+  useEffect(() => {
+    if (!user?.email) {
+      setIsAdmin(false);
+      return;
+    }
+    let cancelled = false;
+    supabase
+      .from("user_profiles")
+      .select("role")
+      .eq("email", user.email)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (cancelled) return;
+        const role = (data as { role?: string } | null)?.role;
+        setIsAdmin(role === "admin" || role === "staff");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.email]);
 
   useEffect(() => {
     if (!user?.email) return;
@@ -197,15 +222,30 @@ export default function AccountPage() {
             <h1 className="font-heading text-3xl md:text-4xl text-heer-text">My Account</h1>
             <p className="font-body text-heer-muted mt-1">Manage your profile, orders, and inquiries.</p>
           </div>
-          <Button
-            variant="outline"
-            className="gap-2"
-            onClick={() => setEditOpen(true)}
-            data-testid="button-edit-profile"
-          >
-            <Pencil className="w-4 h-4" />
-            Edit Profile
-          </Button>
+          <div className="flex items-center gap-2 flex-wrap">
+            {isAdmin && (
+              <Button
+                asChild
+                variant="outline"
+                className="gap-2 border-heer-terra/30 text-heer-terra hover:bg-heer-terra/5"
+                data-testid="button-admin-settings"
+              >
+                <Link to="/admin/settings">
+                  <ShieldCheck className="w-4 h-4" />
+                  Admin Settings
+                </Link>
+              </Button>
+            )}
+            <Button
+              variant="outline"
+              className="gap-2"
+              onClick={() => setEditOpen(true)}
+              data-testid="button-edit-profile"
+            >
+              <Pencil className="w-4 h-4" />
+              Edit Profile
+            </Button>
+          </div>
         </div>
 
         <div className="grid lg:grid-cols-3 gap-6">

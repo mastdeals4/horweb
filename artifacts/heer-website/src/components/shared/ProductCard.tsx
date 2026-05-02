@@ -105,11 +105,16 @@ export function ProductCard({
             </h3>
           </Link>
 
-          {/* Price — always show if exists */}
-          {hasPrice && (
+          {/* Price — only when Shopping Mode is ON */}
+          {isShoppingMode && hasPrice && (
             <p className="font-heading text-heer-terra text-base font-semibold" data-testid={`text-price-${id}`}>
               ₹{price!.toLocaleString("en-IN")}
               {isB2B && <span className="text-xs text-heer-muted font-body ml-1 font-normal">B2B</span>}
+            </p>
+          )}
+          {!isShoppingMode && (
+            <p className="font-body text-[11px] text-heer-muted" data-testid={`text-price-on-request-${id}`}>
+              Price on Request
             </p>
           )}
 

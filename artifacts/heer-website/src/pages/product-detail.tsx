@@ -358,9 +358,9 @@ export default function ProductDetailPage() {
                 </div>
               )}
 
-              {/* PRICE BLOCK — always show price if it exists */}
+              {/* PRICE BLOCK — gated by Shopping Mode */}
               <div className="bg-gradient-to-br from-white via-heer-cream-alt to-heer-stone/40 border border-heer-sand rounded-2xl p-5 shadow-sm" data-testid="block-price">
-                {hasPrice ? (
+                {isShoppingMode && hasPrice ? (
                   <>
                     <p className="font-accent text-[10px] uppercase tracking-wider text-heer-muted mb-1">{isB2B ? "B2B Rate" : "Price"}</p>
                     <div className="flex items-baseline gap-2 mb-1">
@@ -369,14 +369,11 @@ export default function ProductDetailPage() {
                       </span>
                       <span className="font-body text-xs text-heer-muted">incl. of all taxes</span>
                     </div>
-                    {!isShoppingMode && (
-                      <p className="font-body text-xs text-heer-muted mt-1">Reserve via inquiry · WhatsApp checkout</p>
-                    )}
                   </>
                 ) : (
                   <>
                     <p className="font-accent text-[10px] uppercase tracking-wider text-heer-muted mb-1">Pricing</p>
-                    <p className="font-heading text-xl text-heer-text font-semibold mb-1">Price on Request</p>
+                    <p className="font-heading text-xl text-heer-text font-semibold mb-1" data-testid="text-price-on-request">Price on Request</p>
                     <p className="font-body text-xs text-heer-muted">Contact us for current pricing & availability.</p>
                   </>
                 )}
