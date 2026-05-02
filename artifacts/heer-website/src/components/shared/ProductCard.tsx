@@ -36,7 +36,14 @@ export function ProductCard({
   const [inquiryOpen, setInquiryOpen] = useState(false);
 
   const isB2B = profile?.category === "B2B";
-  const price = isB2B ? b2bRate : sellingPrice;
+  // Show MRP strikethrough only when the B2B rate is genuinely lower than
+  // the public selling price — never invent a discount.
+  const showB2BDiscount =
+    isB2B &&
+    b2bRate != null && b2bRate > 0 &&
+    sellingPrice != null && sellingPrice > 0 &&
+    b2bRate < sellingPrice;
+  const price = isB2B && b2bRate != null && b2bRate > 0 ? b2bRate : sellingPrice;
   const hasPrice = price != null && price > 0;
 
   return (
@@ -119,10 +126,22 @@ export function ProductCard({
 
           {/* Price — only when Shopping Mode is ON */}
           {isShoppingMode && hasPrice && (
-            <p className="font-heading text-heer-terra text-base font-semibold" data-testid={`text-price-${id}`}>
-              ₹{price!.toLocaleString("en-IN")}
-              {isB2B && <span className="text-xs text-heer-muted font-body ml-1 font-normal">B2B</span>}
-            </p>
+            <div className="flex items-baseline gap-1.5 flex-wrap" data-testid={`text-price-${id}`}>
+              <p className="font-heading text-heer-terra text-base font-semibold">
+                ₹{price!.toLocaleString("en-IN")}
+              </p>
+              {showB2BDiscount && (
+                <>
+                  <span
+                    className="font-body text-[11px] text-heer-muted line-through"
+                    data-testid={`text-mrp-${id}`}
+                  >
+                    ₹{sellingPrice!.toLocaleString("en-IN")}
+                  </span>
+                  <span className="text-[9px] font-accent uppercase tracking-wider text-heer-gold font-semibold">B2B</span>
+                </>
+              )}
+            </div>
           )}
           {!isShoppingMode && (
             <p className="font-body text-[11px] text-heer-muted" data-testid={`text-price-on-request-${id}`}>

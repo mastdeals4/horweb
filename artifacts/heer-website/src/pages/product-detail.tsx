@@ -347,8 +347,19 @@ export default function ProductDetailPage() {
   }
 
   const meta = product.product_web_meta;
-  const displayPrice = isB2B ? b2bRate : product.selling_price;
+  const displayPrice =
+    isB2B && b2bRate != null && b2bRate > 0 ? b2bRate : product.selling_price;
   const hasPrice = displayPrice != null && displayPrice > 0;
+  // Strikethrough only when the B2B rate is genuinely cheaper than the
+  // public selling price.
+  const showB2BDiscount =
+    isB2B &&
+    b2bRate != null && b2bRate > 0 &&
+    product.selling_price != null && product.selling_price > 0 &&
+    b2bRate < product.selling_price;
+  const discountPct = showB2BDiscount
+    ? Math.round(((product.selling_price! - b2bRate!) / product.selling_price!) * 100)
+    : 0;
   const whatsappProductText = `Hi! I'm interested in "${product.name}". Can you tell me more?`;
   // Prefer the gallery's primary image (already sorted) over the legacy
   // products.image_url so cart entries match what the customer actually saw.
@@ -569,10 +580,23 @@ export default function ProductDetailPage() {
                 {isShoppingMode && hasPrice ? (
                   <>
                     <p className="font-accent text-[10px] uppercase tracking-wider text-heer-muted mb-1">{isB2B ? "B2B Rate" : "Price"}</p>
-                    <div className="flex items-baseline gap-2 mb-1">
+                    <div className="flex items-baseline gap-2 mb-1 flex-wrap">
                       <span className="font-heading text-3xl text-heer-terra font-bold" data-testid="text-price">
                         ₹{displayPrice!.toLocaleString("en-IN")}
                       </span>
+                      {showB2BDiscount && (
+                        <>
+                          <span
+                            className="font-body text-base text-heer-muted line-through"
+                            data-testid="text-mrp"
+                          >
+                            ₹{product.selling_price!.toLocaleString("en-IN")}
+                          </span>
+                          <span className="font-accent text-[10px] uppercase tracking-wider bg-heer-gold/15 text-heer-gold px-2 py-0.5 rounded-full font-semibold">
+                            Save {discountPct}%
+                          </span>
+                        </>
+                      )}
                       <span className="font-body text-xs text-heer-muted">incl. of all taxes</span>
                     </div>
                   </>
