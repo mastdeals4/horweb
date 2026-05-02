@@ -102,15 +102,6 @@ CREATE POLICY "product_web_meta_service_all"
   WITH CHECK (true);
 
 
--- 4. ENSURE user_profiles TABLE HAS pending_b2b COLUMN
--- (Only run if user_profiles table exists but is missing this column)
-ALTER TABLE user_profiles
-  ADD COLUMN IF NOT EXISTS pending_b2b BOOLEAN NOT NULL DEFAULT false;
-
-ALTER TABLE user_profiles
-  ADD COLUMN IF NOT EXISTS gst_number TEXT;
-
-
 -- =============================================================
 -- DONE. After running these migrations:
 -- 1. The website can read the shopping_mode setting
