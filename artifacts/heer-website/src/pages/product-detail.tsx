@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import {
   ArrowLeft,
@@ -23,6 +23,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useCart } from "@/context/CartContext";
 import { Layout } from "@/components/layout/Layout";
 import { InquiryModal } from "@/components/shared/InquiryModal";
+import { ImageLightbox } from "@/components/shared/ImageLightbox";
 import { ProductCard } from "@/components/shared/ProductCard";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -121,7 +122,10 @@ export default function ProductDetailPage() {
   const [loading, setLoading] = useState(true);
   const [inquiryOpen, setInquiryOpen] = useState(false);
   const [zoomActive, setZoomActive] = useState(false);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
   const [addedFlash, setAddedFlash] = useState(false);
+  const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
+  const swipeHandledRef = useRef(false);
 
   const isB2B = profile?.category === "B2B";
 
@@ -291,6 +295,24 @@ export default function ProductDetailPage() {
     fetchProduct();
   }, [slug, isB2B, profile]);
 
+  // Keyboard arrows navigate the gallery on desktop. Suppressed when the
+  // lightbox is open (it owns its own keyboard handler) or while a typing
+  // surface has focus.
+  useEffect(() => {
+    if (lightboxOpen || gallery.length < 2) return;
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+      if (e.key === "ArrowLeft") {
+        setActiveImageIdx((i) => Math.max(0, i - 1));
+      } else if (e.key === "ArrowRight") {
+        setActiveImageIdx((i) => Math.min(gallery.length - 1, i + 1));
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [lightboxOpen, gallery.length]);
+
   if (loading) {
     return (
       <Layout>
@@ -368,15 +390,56 @@ export default function ProductDetailPage() {
               {/* Main image */}
               <div className="relative bg-white rounded-2xl border border-heer-sand overflow-hidden shadow-sm" data-testid="product-image-container">
                 <div
-                  className="aspect-square overflow-hidden cursor-zoom-in relative"
+                  className="aspect-square overflow-hidden cursor-zoom-in relative touch-pan-y"
                   onMouseEnter={() => setZoomActive(true)}
                   onMouseLeave={() => setZoomActive(false)}
+                  onClick={() => {
+                    // Suppress click if a touch swipe just changed the image —
+                    // mobile browsers still synthesise a click after touchend.
+                    if (swipeHandledRef.current) {
+                      swipeHandledRef.current = false;
+                      return;
+                    }
+                    if (gallery.length > 0) setLightboxOpen(true);
+                  }}
+                  onTouchStart={(e) => {
+                    if (e.touches.length !== 1) return;
+                    swipeStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+                    swipeHandledRef.current = false;
+                  }}
+                  onTouchEnd={(e) => {
+                    const start = swipeStartRef.current;
+                    swipeStartRef.current = null;
+                    if (!start) return;
+                    const t = e.changedTouches[0];
+                    const dx = t.clientX - start.x;
+                    const dy = t.clientY - start.y;
+                    // Any meaningful horizontal drag should suppress the
+                    // synthetic click, even if it didn't reach the swipe
+                    // threshold or there's nowhere to advance to.
+                    if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
+                      swipeHandledRef.current = true;
+                    }
+                    if (gallery.length < 2) return;
+                    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) {
+                      if (dx < 0 && activeImageIdx < gallery.length - 1) {
+                        setActiveImageIdx(activeImageIdx + 1);
+                      } else if (dx > 0 && activeImageIdx > 0) {
+                        setActiveImageIdx(activeImageIdx - 1);
+                      }
+                    }
+                  }}
+                  role="button"
+                  tabIndex={0}
+                  aria-label="Open image viewer"
+                  data-testid="main-image-trigger"
                 >
                   {gallery.length > 0 ? (
                     <img
                       src={gallery[activeImageIdx]?.url ?? gallery[0].url}
                       alt={gallery[activeImageIdx]?.alt_text ?? product.name}
                       className={`w-full h-full object-cover transition-transform duration-500 ${zoomActive ? "scale-110" : "scale-100"}`}
+                      draggable={false}
                       data-testid="img-product"
                     />
                   ) : (
@@ -400,10 +463,10 @@ export default function ProductDetailPage() {
 
                   {/* Top-right actions */}
                   <div className="absolute top-3 right-3 flex flex-col gap-2">
-                    <button className="w-8 h-8 bg-white/90 backdrop-blur-sm rounded-full flex items-center justify-center text-heer-muted hover:text-heer-terra hover:bg-white transition-all shadow-sm" aria-label="Share">
+                    <button onClick={(e) => e.stopPropagation()} className="w-8 h-8 bg-white/90 backdrop-blur-sm rounded-full flex items-center justify-center text-heer-muted hover:text-heer-terra hover:bg-white transition-all shadow-sm" aria-label="Share">
                       <Share2 className="w-3.5 h-3.5" />
                     </button>
-                    <button className="w-8 h-8 bg-white/90 backdrop-blur-sm rounded-full flex items-center justify-center text-heer-muted hover:text-heer-terra hover:bg-white transition-all shadow-sm" aria-label="Save">
+                    <button onClick={(e) => e.stopPropagation()} className="w-8 h-8 bg-white/90 backdrop-blur-sm rounded-full flex items-center justify-center text-heer-muted hover:text-heer-terra hover:bg-white transition-all shadow-sm" aria-label="Save">
                       <Heart className="w-3.5 h-3.5" />
                     </button>
                   </div>
@@ -754,6 +817,15 @@ export default function ProductDetailPage() {
         open={inquiryOpen}
         onOpenChange={setInquiryOpen}
         productId={product.id}
+        productName={product.name}
+      />
+
+      <ImageLightbox
+        open={lightboxOpen && gallery.length > 0}
+        images={gallery}
+        index={Math.min(activeImageIdx, Math.max(0, gallery.length - 1))}
+        onClose={() => setLightboxOpen(false)}
+        onIndexChange={setActiveImageIdx}
         productName={product.name}
       />
     </Layout>
