@@ -31,7 +31,7 @@ export function ShoppingModeProvider({ children }: { children: ReactNode }) {
       try {
         const { data, error } = await supabase
           .from("settings")
-          .select("value")
+          .select("key, value")
           .eq("key", "shopping_mode")
           .maybeSingle();
 
