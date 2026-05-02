@@ -1,0 +1,63 @@
+import { Suspense, lazy } from "react";
+import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Toaster } from "@/components/ui/toaster";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { ShoppingModeProvider } from "@/context/ShoppingModeContext";
+import { AuthProvider } from "@/context/AuthContext";
+
+const queryClient = new QueryClient();
+
+const HomePage = lazy(() => import("@/pages/home"));
+const ProductsPage = lazy(() => import("@/pages/products"));
+const ProductDetailPage = lazy(() => import("@/pages/product-detail"));
+const VastuGuidePage = lazy(() => import("@/pages/vastu-guide"));
+const LoginPage = lazy(() => import("@/pages/login"));
+const AccountPage = lazy(() => import("@/pages/account"));
+const NotFoundPage = lazy(() => import("@/pages/not-found"));
+
+function PageLoader() {
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-heer-cream">
+      <div className="flex flex-col items-center gap-3">
+        <div className="w-8 h-8 border-2 border-heer-violet border-t-transparent rounded-full animate-spin" />
+        <p className="text-sm text-heer-muted font-body">Loading...</p>
+      </div>
+    </div>
+  );
+}
+
+function Router() {
+  return (
+    <BrowserRouter basename={import.meta.env.BASE_URL}>
+      <Suspense fallback={<PageLoader />}>
+        <Routes>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/products" element={<ProductsPage />} />
+          <Route path="/products/:slug" element={<ProductDetailPage />} />
+          <Route path="/vastu-guide" element={<VastuGuidePage />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/account" element={<AccountPage />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+      </Suspense>
+    </BrowserRouter>
+  );
+}
+
+function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <TooltipProvider>
+        <AuthProvider>
+          <ShoppingModeProvider>
+            <Router />
+            <Toaster />
+          </ShoppingModeProvider>
+        </AuthProvider>
+      </TooltipProvider>
+    </QueryClientProvider>
+  );
+}
+
+export default App;
