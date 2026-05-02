@@ -7,22 +7,29 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  /* HEER Brand Colours */
-  --color-heer-violet: #7C3AED;
-  --color-heer-violet-light: #8B5CF6;
-  --color-heer-violet-dark: #6D28D9;
-  --color-heer-cream: #FFFBF5;
-  --color-heer-cream-alt: #FAF5FF;
-  --color-heer-gold: #D97706;
-  --color-heer-gold-light: #F59E0B;
-  --color-heer-text: #1F2937;
-  --color-heer-lavender: #EDE9FE;
-  --color-heer-lavender-dark: #DDD6FE;
+  /* HEER Brand Colours — Warm Terracotta + Cream palette */
+  --color-heer-terra: #C05C32;
+  --color-heer-terra-light: #D4714A;
+  --color-heer-terra-dark: #A84B25;
+  --color-heer-cream: #FDF6ED;
+  --color-heer-cream-alt: #F5EFE6;
+  --color-heer-gold: #B8835A;
+  --color-heer-gold-light: #D4A574;
+  --color-heer-text: #2C1810;
+  --color-heer-stone: #F0E8DE;
+  --color-heer-sand: #E4D5C4;
   --color-heer-green: #10B981;
-  --color-heer-muted: #6B7280;
+  --color-heer-muted: #7A6153;
   --color-heer-white: #FFFFFF;
 
-  /* Tailwind theme tokens mapped to HEER */
+  /* Keep old names as aliases so existing class refs still work */
+  --color-heer-violet: var(--color-heer-terra);
+  --color-heer-violet-light: var(--color-heer-terra-light);
+  --color-heer-violet-dark: var(--color-heer-terra-dark);
+  --color-heer-lavender: var(--color-heer-stone);
+  --color-heer-lavender-dark: var(--color-heer-sand);
+
+  /* Tailwind theme tokens */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-border: var(--border);
@@ -72,7 +79,7 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 
-/* HEER Light Mode — Warm, Cream-based */
+/* HEER Light Mode — Warm Terracotta + Cream */
 :root {
   --button-outline: rgba(0,0,0, .10);
   --badge-outline: rgba(0,0,0, .05);
@@ -81,51 +88,51 @@
   --elevate-2: rgba(0,0,0, .08);
 
   /* Page background: warm cream */
-  --background: 40 100% 99%;          /* #FFFBF5 */
-  --foreground: 220 14% 11%;          /* #1F2937 */
+  --background: 36 100% 97%;          /* #FDF6ED */
+  --foreground: 15 40% 12%;           /* #2C1810 */
 
-  --border: 262 30% 88%;              /* soft lavender border */
+  --border: 30 35% 83%;               /* sandy border #E4D5C4 */
 
-  --card: 0 0% 100%;                  /* white cards */
-  --card-foreground: 220 14% 11%;
-  --card-border: 262 30% 92%;
+  --card: 36 80% 99%;                 /* almost white warm */
+  --card-foreground: 15 40% 12%;
+  --card-border: 30 35% 87%;
 
-  --sidebar: 40 100% 97%;
-  --sidebar-foreground: 220 14% 11%;
-  --sidebar-border: 262 30% 88%;
-  --sidebar-primary: 263 74% 57%;     /* heer-violet */
+  --sidebar: 36 60% 95%;
+  --sidebar-foreground: 15 40% 12%;
+  --sidebar-border: 30 35% 83%;
+  --sidebar-primary: 17 61% 47%;      /* terracotta */
   --sidebar-primary-foreground: 0 0% 100%;
-  --sidebar-accent: 263 87% 95%;      /* heer-lavender */
-  --sidebar-accent-foreground: 263 74% 40%;
-  --sidebar-ring: 263 74% 57%;
+  --sidebar-accent: 30 40% 91%;       /* warm stone */
+  --sidebar-accent-foreground: 17 61% 35%;
+  --sidebar-ring: 17 61% 47%;
 
   --popover: 0 0% 100%;
-  --popover-foreground: 220 14% 11%;
-  --popover-border: 262 30% 88%;
+  --popover-foreground: 15 40% 12%;
+  --popover-border: 30 35% 83%;
 
-  --primary: 263 74% 57%;             /* #7C3AED */
+  --primary: 17 61% 47%;              /* #C05C32 terracotta */
   --primary-foreground: 0 0% 100%;
 
-  --secondary: 263 87% 95%;           /* #EDE9FE lavender */
-  --secondary-foreground: 263 74% 40%;
+  --secondary: 30 40% 91%;            /* warm stone #F0E8DE */
+  --secondary-foreground: 17 61% 35%;
 
-  --muted: 40 60% 96%;
-  --muted-foreground: 220 9% 46%;     /* #6B7280 */
+  --muted: 30 30% 95%;                /* very light warm muted */
+  --muted-foreground: 18 22% 45%;     /* warm brown #7A6153 */
 
-  --accent: 38 92% 50%;               /* #D97706 gold */
+  --accent: 28 40% 55%;               /* gold #B8835A */
   --accent-foreground: 0 0% 100%;
 
   --destructive: 0 84% 60%;
   --destructive-foreground: 0 0% 100%;
 
-  --input: 262 30% 88%;
-  --ring: 263 74% 57%;
+  --input: 30 35% 83%;
+  --ring: 17 61% 47%;
 
-  --chart-1: 263 74% 57%;
-  --chart-2: 38 92% 50%;
+  --chart-1: 17 61% 47%;
+  --chart-2: 28 40% 55%;
   --chart-3: 160 84% 39%;
-  --chart-4: 262 30% 75%;
-  --chart-5: 220 14% 46%;
+  --chart-4: 30 35% 70%;
+  --chart-5: 15 40% 35%;
 
   /* HEER Typography */
   --app-font-sans: 'Inter', sans-serif;
@@ -136,14 +143,14 @@
 
   --radius: 0.625rem;
 
-  --shadow-2xs: 0px 1px 2px 0px rgba(124, 58, 237, 0.04);
-  --shadow-xs: 0px 1px 3px 0px rgba(124, 58, 237, 0.06);
-  --shadow-sm: 0px 2px 6px 0px rgba(124, 58, 237, 0.07), 0px 1px 2px -1px rgba(124, 58, 237, 0.04);
-  --shadow: 0px 4px 12px 0px rgba(124, 58, 237, 0.08), 0px 2px 4px -1px rgba(124, 58, 237, 0.05);
-  --shadow-md: 0px 8px 20px 0px rgba(124, 58, 237, 0.10), 0px 3px 6px -2px rgba(124, 58, 237, 0.06);
-  --shadow-lg: 0px 16px 32px 0px rgba(124, 58, 237, 0.12), 0px 6px 12px -4px rgba(124, 58, 237, 0.07);
-  --shadow-xl: 0px 24px 48px 0px rgba(124, 58, 237, 0.14), 0px 10px 20px -6px rgba(124, 58, 237, 0.08);
-  --shadow-2xl: 0px 40px 80px 0px rgba(124, 58, 237, 0.18);
+  --shadow-2xs: 0px 1px 2px 0px rgba(192, 92, 50, 0.04);
+  --shadow-xs: 0px 1px 3px 0px rgba(192, 92, 50, 0.06);
+  --shadow-sm: 0px 2px 6px 0px rgba(192, 92, 50, 0.07), 0px 1px 2px -1px rgba(192, 92, 50, 0.04);
+  --shadow: 0px 4px 12px 0px rgba(192, 92, 50, 0.08), 0px 2px 4px -1px rgba(192, 92, 50, 0.05);
+  --shadow-md: 0px 8px 20px 0px rgba(192, 92, 50, 0.10), 0px 3px 6px -2px rgba(192, 92, 50, 0.06);
+  --shadow-lg: 0px 16px 32px 0px rgba(192, 92, 50, 0.12), 0px 6px 12px -4px rgba(192, 92, 50, 0.07);
+  --shadow-xl: 0px 24px 48px 0px rgba(192, 92, 50, 0.14), 0px 10px 20px -6px rgba(192, 92, 50, 0.08);
+  --shadow-2xl: 0px 40px 80px 0px rgba(192, 92, 50, 0.18);
 
   --tracking-normal: -0.01em;
   --spacing: 0.25rem;
@@ -176,7 +183,7 @@
   body {
     @apply bg-background text-foreground antialiased;
     font-family: var(--app-font-body);
-    background-color: #FFFBF5;
+    background-color: #FDF6ED;
   }
 
   h1, h2, h3, h4, h5, h6 {
@@ -185,7 +192,36 @@
   }
 }
 
+/* Decorative SVG backgrounds */
+.bg-mandala {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200' viewBox='0 0 200 200'%3E%3Ccircle cx='100' cy='100' r='90' fill='none' stroke='%23C05C32' stroke-width='0.5' stroke-dasharray='4 6' opacity='0.15'/%3E%3Ccircle cx='100' cy='100' r='70' fill='none' stroke='%23C05C32' stroke-width='0.5' opacity='0.12'/%3E%3Ccircle cx='100' cy='100' r='50' fill='none' stroke='%23B8835A' stroke-width='0.5' stroke-dasharray='2 4' opacity='0.1'/%3E%3Ccircle cx='100' cy='100' r='30' fill='none' stroke='%23C05C32' stroke-width='0.5' opacity='0.1'/%3E%3Cline x1='10' y1='100' x2='190' y2='100' stroke='%23C05C32' stroke-width='0.4' opacity='0.1'/%3E%3Cline x1='100' y1='10' x2='100' y2='190' stroke='%23C05C32' stroke-width='0.4' opacity='0.1'/%3E%3Cline x1='27' y1='27' x2='173' y2='173' stroke='%23C05C32' stroke-width='0.4' opacity='0.08'/%3E%3Cline x1='173' y1='27' x2='27' y2='173' stroke='%23C05C32' stroke-width='0.4' opacity='0.08'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 200px 200px;
+}
+
+.bg-compass {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300' viewBox='0 0 300 300'%3E%3Ccircle cx='150' cy='150' r='140' fill='none' stroke='%23C05C32' stroke-width='0.8' opacity='0.12'/%3E%3Ccircle cx='150' cy='150' r='110' fill='none' stroke='%23B8835A' stroke-width='0.6' stroke-dasharray='3 5' opacity='0.1'/%3E%3Ccircle cx='150' cy='150' r='80' fill='none' stroke='%23C05C32' stroke-width='0.5' opacity='0.1'/%3E%3Cpolygon points='150,20 158,140 150,155 142,140' fill='%23C05C32' opacity='0.15'/%3E%3Cpolygon points='150,280 142,160 150,145 158,160' fill='%237A6153' opacity='0.1'/%3E%3Cpolygon points='20,150 140,142 155,150 140,158' fill='%237A6153' opacity='0.1'/%3E%3Cpolygon points='280,150 160,158 145,150 160,142' fill='%23C05C32' opacity='0.15'/%3E%3Ccircle cx='150' cy='150' r='8' fill='%23C05C32' opacity='0.2'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center;
+}
+
+@keyframes accordion-down {
+  from { height: 0; }
+  to { height: var(--radix-accordion-content-height); }
+}
+@keyframes accordion-up {
+  from { height: var(--radix-accordion-content-height); }
+  to { height: 0; }
+}
+
 @layer utilities {
+  .animate-accordion-down {
+    animation: accordion-down 0.2s ease-out;
+  }
+  .animate-accordion-up {
+    animation: accordion-up 0.2s ease-out;
+  }
+
   .font-heading {
     font-family: 'Playfair Display', Georgia, serif;
   }

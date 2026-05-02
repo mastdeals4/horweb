@@ -14,6 +14,11 @@ const ProductDetailPage = lazy(() => import("@/pages/product-detail"));
 const VastuGuidePage = lazy(() => import("@/pages/vastu-guide"));
 const LoginPage = lazy(() => import("@/pages/login"));
 const AccountPage = lazy(() => import("@/pages/account"));
+const ContactPage = lazy(() => import("@/pages/contact"));
+const PrivacyPolicyPage = lazy(() => import("@/pages/privacy-policy"));
+const TermsPage = lazy(() => import("@/pages/terms"));
+const RefundPolicyPage = lazy(() => import("@/pages/refund-policy"));
+const ShippingPolicyPage = lazy(() => import("@/pages/shipping-policy"));
 const NotFoundPage = lazy(() => import("@/pages/not-found"));
 
 function PageLoader() {
@@ -38,6 +43,11 @@ function Router() {
           <Route path="/vastu-guide" element={<VastuGuidePage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/account" element={<AccountPage />} />
+          <Route path="/contact" element={<ContactPage />} />
+          <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
+          <Route path="/terms" element={<TermsPage />} />
+          <Route path="/refund-policy" element={<RefundPolicyPage />} />
+          <Route path="/shipping-policy" element={<ShippingPolicyPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </Suspense>

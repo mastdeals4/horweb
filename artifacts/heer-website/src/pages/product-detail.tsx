@@ -1,10 +1,536 @@
+import { useState, useEffect } from "react";
+import { useParams, Link, useNavigate } from "react-router-dom";
+import {
+  ArrowLeft,
+  MessageCircle,
+  Phone,
+  Package,
+  CheckCircle,
+  MapPin,
+  Sparkles,
+  Truck,
+  Shield,
+  Headphones,
+  Heart,
+  Share2,
+  ChevronRight,
+} from "lucide-react";
+import { supabase } from "@/lib/supabase";
+import { useShoppingMode } from "@/context/ShoppingModeContext";
+import { useAuth } from "@/context/AuthContext";
+import { Layout } from "@/components/layout/Layout";
+import { InquiryModal } from "@/components/shared/InquiryModal";
+import { ProductCard } from "@/components/shared/ProductCard";
+import { Button } from "@/components/ui/button";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+
+interface ProductDetail {
+  id: string;
+  name: string;
+  description: string | null;
+  selling_price: number | null;
+  category: string | null;
+  unit: string | null;
+  image_url: string | null;
+  is_active: boolean;
+  product_web_meta: {
+    id: string;
+    slug: string;
+    tagline: string | null;
+    vastu_direction: string[] | null;
+    vastu_benefit: string[] | null;
+    placement_note: string | null;
+    where_to_use: string | null;
+    expected_results: string | null;
+    is_published: boolean;
+  } | null;
+}
+
+interface RelatedProduct {
+  id: string;
+  name: string;
+  selling_price: number | null;
+  category: string | null;
+  image_url: string | null;
+  product_web_meta: { slug: string; tagline: string | null; vastu_direction: string[] | null } | null;
+}
+
 export default function ProductDetailPage() {
+  const { slug } = useParams<{ slug: string }>();
+  const navigate = useNavigate();
+  const { isShoppingMode } = useShoppingMode();
+  const { profile } = useAuth();
+
+  const [product, setProduct] = useState<ProductDetail | null>(null);
+  const [related, setRelated] = useState<RelatedProduct[]>([]);
+  const [b2bRate, setB2bRate] = useState<number | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [inquiryOpen, setInquiryOpen] = useState(false);
+  const [zoomActive, setZoomActive] = useState(false);
+
+  const isB2B = profile?.customer_type === "B2B";
+
+  useEffect(() => {
+    if (!slug) return;
+    async function fetchProduct() {
+      setLoading(true);
+
+      const { data, error } = await supabase
+        .from("product_web_meta")
+        .select(`
+          id, slug, tagline, vastu_direction, vastu_benefit,
+          placement_note, where_to_use, expected_results, is_published,
+          products(id, name, description, selling_price, category, unit, image_url, is_active)
+        `)
+        .eq("slug", slug!)
+        .maybeSingle();
+
+      if (error || !data) {
+        const { data: directProduct } = await supabase
+          .from("products")
+          .select("id, name, description, selling_price, category, unit, image_url, is_active")
+          .eq("id", slug!)
+          .eq("is_active", true)
+          .maybeSingle();
+
+        if (directProduct) {
+          const pd = directProduct as {
+            id: string; name: string; description: string | null;
+            selling_price: number | null; category: string | null;
+            unit: string | null; image_url: string | null; is_active: boolean;
+          };
+          setProduct({ ...pd, product_web_meta: null });
+
+          if (pd.category) {
+            const { data: relData } = await supabase
+              .from("products")
+              .select("id, name, selling_price, category, image_url, product_web_meta(slug, tagline, vastu_direction)")
+              .eq("category", pd.category)
+              .eq("is_active", true)
+              .neq("id", pd.id)
+              .limit(4);
+            setRelated((relData as RelatedProduct[]) ?? []);
+          }
+        }
+        setLoading(false);
+        return;
+      }
+
+      const raw = data as {
+        id: string; slug: string; tagline: string | null;
+        vastu_direction: string[] | null; vastu_benefit: string[] | null;
+        placement_note: string | null; where_to_use: string | null;
+        expected_results: string | null; is_published: boolean;
+        products: {
+          id: string; name: string; description: string | null;
+          selling_price: number | null; category: string | null;
+          unit: string | null; image_url: string | null; is_active: boolean;
+        };
+      };
+
+      setProduct({
+        ...raw.products,
+        product_web_meta: {
+          id: raw.id, slug: raw.slug, tagline: raw.tagline,
+          vastu_direction: raw.vastu_direction, vastu_benefit: raw.vastu_benefit,
+          placement_note: raw.placement_note, where_to_use: raw.where_to_use,
+          expected_results: raw.expected_results, is_published: raw.is_published,
+        },
+      });
+
+      if (raw.products.category) {
+        const { data: relData } = await supabase
+          .from("products")
+          .select(`id, name, selling_price, category, image_url, product_web_meta(slug, tagline, vastu_direction)`)
+          .eq("category", raw.products.category)
+          .eq("is_active", true)
+          .neq("id", raw.products.id)
+          .limit(4);
+        setRelated((relData as RelatedProduct[]) ?? []);
+      }
+
+      if (isB2B && profile) {
+        try {
+          const { data: rpcData } = await supabase.rpc("get_b2b_rate", {
+            p_product_id: raw.products.id,
+            p_user_id: profile.user_id,
+          });
+          setB2bRate(typeof rpcData === "number" ? rpcData : null);
+        } catch {
+          const { data: rateRows } = await supabase
+            .from("customer_rate_cards")
+            .select("rate, customers!inner(email)")
+            .eq("product_id", raw.products.id)
+            .limit(1);
+          if (rateRows && rateRows.length > 0) {
+            setB2bRate((rateRows[0] as { rate: number }).rate);
+          }
+        }
+      }
+
+      setLoading(false);
+    }
+    fetchProduct();
+  }, [slug, isB2B, profile]);
+
+  if (loading) {
+    return (
+      <Layout>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+          <div className="grid md:grid-cols-2 gap-8">
+            <div className="aspect-square bg-heer-stone rounded-2xl animate-pulse" />
+            <div className="space-y-4">
+              <div className="h-6 bg-heer-stone rounded w-1/3" />
+              <div className="h-10 bg-heer-stone rounded w-3/4" />
+              <div className="h-4 bg-heer-stone rounded w-1/2" />
+            </div>
+          </div>
+        </div>
+      </Layout>
+    );
+  }
+
+  if (!product) {
+    return (
+      <Layout>
+        <div className="min-h-[60vh] flex items-center justify-center text-center px-4">
+          <div>
+            <h2 className="font-heading text-2xl text-heer-text mb-2">Product Not Found</h2>
+            <p className="font-body text-heer-muted mb-5">This product might have been removed or the link is incorrect.</p>
+            <Button asChild variant="outline" data-testid="button-back-to-products">
+              <Link to="/products">Browse All Products</Link>
+            </Button>
+          </div>
+        </div>
+      </Layout>
+    );
+  }
+
+  const meta = product.product_web_meta;
+  const displayPrice = isB2B ? b2bRate : product.selling_price;
+  const hasPrice = displayPrice != null && displayPrice > 0;
+  const whatsappProductText = `Hi! I'm interested in "${product.name}". Can you tell me more?`;
+
   return (
-    <div className="min-h-screen bg-heer-cream flex items-center justify-center">
-      <div className="text-center">
-        <h1 className="font-heading text-4xl text-heer-text">Product Detail</h1>
-        <p className="font-body text-heer-muted mt-2">Coming soon...</p>
+    <Layout>
+      <div className="bg-heer-cream min-h-screen">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+          {/* Breadcrumb */}
+          <nav className="flex items-center gap-1.5 mb-5 font-body text-xs text-heer-muted">
+            <Link to="/" className="hover:text-heer-terra transition-colors">Home</Link>
+            <ChevronRight className="w-3 h-3" />
+            <Link to="/products" className="hover:text-heer-terra transition-colors">Products</Link>
+            {product.category && (
+              <>
+                <ChevronRight className="w-3 h-3" />
+                <Link to={`/products?category=${encodeURIComponent(product.category)}`} className="hover:text-heer-terra transition-colors">{product.category}</Link>
+              </>
+            )}
+            <ChevronRight className="w-3 h-3" />
+            <span className="text-heer-text font-medium truncate max-w-[200px]">{product.name}</span>
+          </nav>
+
+          <button
+            onClick={() => navigate(-1)}
+            className="flex items-center gap-1.5 font-accent text-xs text-heer-muted hover:text-heer-terra transition-colors mb-5"
+            data-testid="button-back"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" /> Back
+          </button>
+
+          {/* Main Layout */}
+          <div className="grid lg:grid-cols-2 gap-8 lg:gap-12 mb-10">
+
+            {/* ── LEFT: Image gallery ─────────────────────────────────── */}
+            <div className="space-y-3">
+              {/* Main image */}
+              <div className="relative bg-white rounded-2xl border border-heer-sand overflow-hidden shadow-sm" data-testid="product-image-container">
+                <div
+                  className="aspect-square overflow-hidden cursor-zoom-in relative"
+                  onMouseEnter={() => setZoomActive(true)}
+                  onMouseLeave={() => setZoomActive(false)}
+                >
+                  {product.image_url ? (
+                    <img
+                      src={product.image_url}
+                      alt={product.name}
+                      className={`w-full h-full object-cover transition-transform duration-500 ${zoomActive ? "scale-110" : "scale-100"}`}
+                      data-testid="img-product"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex flex-col items-center justify-center bg-heer-stone/40">
+                      <Package className="w-20 h-20 text-heer-sand mb-2" />
+                      <span className="font-accent text-xs text-heer-muted uppercase tracking-widest">No Image</span>
+                    </div>
+                  )}
+
+                  {/* Stock + Category overlays */}
+                  <div className="absolute top-3 left-3 flex flex-col gap-2">
+                    <span className="inline-flex items-center gap-1 bg-heer-green text-white text-[10px] font-accent font-semibold uppercase tracking-wider px-2.5 py-1 rounded-full shadow-sm" data-testid="badge-stock">
+                      <CheckCircle className="w-2.5 h-2.5" /> In Stock
+                    </span>
+                    {product.category && (
+                      <span className="bg-black/40 backdrop-blur-sm text-white text-[10px] font-accent uppercase tracking-wider px-2.5 py-1 rounded-full">
+                        {product.category}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Top-right actions */}
+                  <div className="absolute top-3 right-3 flex flex-col gap-2">
+                    <button className="w-8 h-8 bg-white/90 backdrop-blur-sm rounded-full flex items-center justify-center text-heer-muted hover:text-heer-terra hover:bg-white transition-all shadow-sm" aria-label="Share">
+                      <Share2 className="w-3.5 h-3.5" />
+                    </button>
+                    <button className="w-8 h-8 bg-white/90 backdrop-blur-sm rounded-full flex items-center justify-center text-heer-muted hover:text-heer-terra hover:bg-white transition-all shadow-sm" aria-label="Save">
+                      <Heart className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Thumbnail row (placeholder — single image for now, but framed elegantly) */}
+              <div className="flex gap-2">
+                {[0, 1, 2, 3].map((i) => (
+                  <div
+                    key={i}
+                    className={`flex-1 aspect-square bg-white rounded-xl border-2 overflow-hidden ${i === 0 ? "border-heer-terra" : "border-heer-sand opacity-50"}`}
+                  >
+                    {i === 0 && product.image_url ? (
+                      <img src={product.image_url} alt="" className="w-full h-full object-cover" />
+                    ) : (
+                      <div className="w-full h-full bg-heer-stone/60 flex items-center justify-center">
+                        <Package className="w-5 h-5 text-heer-sand" />
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* ── RIGHT: Product info ─────────────────────────────────── */}
+            <div className="space-y-5">
+
+              {/* Header */}
+              <div>
+                {meta?.vastu_direction && meta.vastu_direction.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 mb-3" data-testid="badges-direction">
+                    {meta.vastu_direction.map((d) => (
+                      <span key={d} className="inline-flex items-center gap-1 bg-heer-gold/12 text-heer-gold border border-heer-gold/25 rounded-full px-2.5 py-1 text-[10px] font-accent font-semibold tracking-wider uppercase">
+                        <MapPin className="w-2.5 h-2.5" /> {d}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                {product.category && (
+                  <p className="font-accent text-heer-gold text-[10px] uppercase tracking-[0.22em] mb-1.5 font-medium">{product.category}</p>
+                )}
+
+                <h1 className="font-heading text-2xl md:text-3xl text-heer-text leading-tight tracking-tight" data-testid="text-product-name">
+                  {product.name}
+                </h1>
+
+                {meta?.tagline && (
+                  <p className="font-body text-heer-muted text-sm mt-2 leading-relaxed italic" data-testid="text-product-tagline">
+                    "{meta.tagline}"
+                  </p>
+                )}
+
+                {/* Rating placeholder */}
+                <div className="flex items-center gap-2 mt-3">
+                  <div className="flex items-center gap-0.5">
+                    {[1,2,3,4,5].map(i => <span key={i} className="text-heer-terra text-sm">★</span>)}
+                  </div>
+                  <span className="font-accent text-xs text-heer-muted">5.0 · Trusted by 500+ homes</span>
+                </div>
+              </div>
+
+              {/* Benefit chips */}
+              {meta?.vastu_benefit && meta.vastu_benefit.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {meta.vastu_benefit.map((b) => (
+                    <span key={b} className="inline-flex items-center gap-1 bg-white border border-heer-sand text-heer-text rounded-full px-2.5 py-1 text-[11px] font-accent font-medium" data-testid={`badge-benefit-${b}`}>
+                      <Sparkles className="w-2.5 h-2.5 text-heer-terra" /> {b}
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              {/* PRICE BLOCK — always show price if it exists */}
+              <div className="bg-gradient-to-br from-white via-heer-cream-alt to-heer-stone/40 border border-heer-sand rounded-2xl p-5 shadow-sm" data-testid="block-price">
+                {hasPrice ? (
+                  <>
+                    <p className="font-accent text-[10px] uppercase tracking-wider text-heer-muted mb-1">{isB2B ? "B2B Rate" : "Price"}</p>
+                    <div className="flex items-baseline gap-2 mb-1">
+                      <span className="font-heading text-3xl text-heer-terra font-bold" data-testid="text-price">
+                        ₹{displayPrice!.toLocaleString("en-IN")}
+                      </span>
+                      <span className="font-body text-xs text-heer-muted">incl. of all taxes</span>
+                    </div>
+                    {!isShoppingMode && (
+                      <p className="font-body text-xs text-heer-muted mt-1">Reserve via inquiry · WhatsApp checkout</p>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <p className="font-accent text-[10px] uppercase tracking-wider text-heer-muted mb-1">Pricing</p>
+                    <p className="font-heading text-xl text-heer-text font-semibold mb-1">Price on Request</p>
+                    <p className="font-body text-xs text-heer-muted">Contact us for current pricing & availability.</p>
+                  </>
+                )}
+              </div>
+
+              {/* CTAs */}
+              <div className="grid grid-cols-2 gap-2.5" data-testid="block-cta">
+                <Button
+                  size="lg"
+                  variant="outline"
+                  onClick={() => setInquiryOpen(true)}
+                  className="gap-2 border-heer-terra/30 text-heer-terra hover:bg-heer-terra/5 font-accent text-sm"
+                  data-testid="button-send-inquiry"
+                >
+                  <MessageCircle className="w-4 h-4" />
+                  Send Inquiry
+                </Button>
+                <Button
+                  size="lg"
+                  asChild
+                  className="gap-2 bg-[#25D366] hover:bg-[#20bd5a] text-white font-accent text-sm shadow-md shadow-green-500/20"
+                  data-testid="button-whatsapp-product"
+                >
+                  <a
+                    href={`https://wa.me/918275267680?text=${encodeURIComponent(whatsappProductText)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <Phone className="w-4 h-4" />
+                    WhatsApp
+                  </a>
+                </Button>
+              </div>
+
+              {/* Trust strip */}
+              <div className="grid grid-cols-3 gap-2 pt-2">
+                {[
+                  { icon: <Shield className="w-4 h-4" />, label: "100% Authentic" },
+                  { icon: <Truck className="w-4 h-4" />, label: "Pan-India Shipping" },
+                  { icon: <Headphones className="w-4 h-4" />, label: "Expert Support" },
+                ].map((t) => (
+                  <div key={t.label} className="flex flex-col items-center text-center gap-1.5 py-3 px-2 bg-white border border-heer-sand rounded-xl">
+                    <span className="text-heer-terra">{t.icon}</span>
+                    <span className="font-accent text-[10px] text-heer-text/80 font-medium leading-tight">{t.label}</span>
+                  </div>
+                ))}
+              </div>
+
+              {/* Tabs */}
+              <div className="pt-2">
+                <Tabs defaultValue="where" data-testid="tabs-product-info">
+                  <TabsList className="w-full bg-heer-stone/60">
+                    <TabsTrigger value="where" className="flex-1 text-xs sm:text-sm font-accent" data-testid="tab-where-to-use">Where to Use</TabsTrigger>
+                    <TabsTrigger value="results" className="flex-1 text-xs sm:text-sm font-accent" data-testid="tab-expected-results">Benefits</TabsTrigger>
+                    <TabsTrigger value="placement" className="flex-1 text-xs sm:text-sm font-accent" data-testid="tab-placement-note">Placement</TabsTrigger>
+                  </TabsList>
+
+                  <TabsContent value="where" className="mt-4 bg-white border border-heer-sand rounded-xl p-4">
+                    {meta?.where_to_use ? (
+                      <p className="font-body text-heer-text/85 text-sm leading-relaxed" data-testid="text-where-to-use">{meta.where_to_use}</p>
+                    ) : (
+                      <p className="font-body text-heer-muted text-sm italic">Connect with our Vastu expert on WhatsApp for personalized placement guidance for this remedy.</p>
+                    )}
+                  </TabsContent>
+
+                  <TabsContent value="results" className="mt-4 bg-white border border-heer-sand rounded-xl p-4">
+                    {meta?.expected_results ? (
+                      <p className="font-body text-heer-text/85 text-sm leading-relaxed" data-testid="text-expected-results">{meta.expected_results}</p>
+                    ) : (
+                      <p className="font-body text-heer-muted text-sm italic">Each remedy is curated for tangible energy shifts. Reach out for the specific benefits of this product.</p>
+                    )}
+                  </TabsContent>
+
+                  <TabsContent value="placement" className="mt-4 bg-white border border-heer-sand rounded-xl p-4">
+                    {meta?.placement_note ? (
+                      <p className="font-body text-heer-text/85 text-sm leading-relaxed" data-testid="text-placement-note">{meta.placement_note}</p>
+                    ) : (
+                      <p className="font-body text-heer-muted text-sm italic">Detailed placement notes will be shared along with your order. WhatsApp us for instant guidance.</p>
+                    )}
+                  </TabsContent>
+                </Tabs>
+              </div>
+            </div>
+          </div>
+
+          {/* Description block */}
+          {product.description && product.description.trim().length > 0 && (
+            <div className="bg-white border border-heer-sand rounded-2xl p-6 md:p-8 mb-10" data-testid="block-description">
+              <div className="flex items-center gap-2 mb-3">
+                <Sparkles className="w-4 h-4 text-heer-terra" />
+                <h3 className="font-heading text-lg text-heer-text font-semibold">About This Remedy</h3>
+              </div>
+              <p className="font-body text-heer-text/80 leading-relaxed text-[15px]">{product.description}</p>
+            </div>
+          )}
+
+          {/* Why HEER strip */}
+          <div className="bg-heer-text rounded-2xl p-6 md:p-8 mb-10 text-white">
+            <div className="grid md:grid-cols-4 gap-5">
+              <div>
+                <p className="font-accent text-heer-gold text-[10px] uppercase tracking-[0.22em] mb-1">Why HEER</p>
+                <h3 className="font-heading text-lg leading-snug">Authentic Vastu remedies, curated by Prachi.</h3>
+              </div>
+              {[
+                { icon: <Shield className="w-4 h-4" />, t: "Expert-Curated", d: "Each item personally vetted by our Vastu consultant" },
+                { icon: <Truck className="w-4 h-4" />, t: "Fast Shipping", d: "Pan-India delivery, carefully packed" },
+                { icon: <Headphones className="w-4 h-4" />, t: "Personal Guidance", d: "Direct WhatsApp support before & after purchase" },
+              ].map(item => (
+                <div key={item.t}>
+                  <div className="w-8 h-8 rounded-full bg-heer-terra/20 flex items-center justify-center text-heer-terra mb-2">{item.icon}</div>
+                  <p className="font-heading text-sm font-semibold mb-1">{item.t}</p>
+                  <p className="font-body text-xs text-white/60 leading-relaxed">{item.d}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Related products */}
+          {related.length > 0 && (
+            <section className="mb-6" data-testid="section-related">
+              <div className="flex items-end justify-between mb-5">
+                <div>
+                  <p className="font-accent text-heer-gold text-[10px] uppercase tracking-[0.22em] mb-1">You may also like</p>
+                  <h2 className="font-heading text-2xl text-heer-text">Related Remedies</h2>
+                </div>
+                <Link to={`/products?category=${encodeURIComponent(product.category ?? "")}`} className="font-accent text-xs text-heer-terra hover:underline hidden sm:flex items-center gap-1">
+                  View all {product.category} <ChevronRight className="w-3 h-3" />
+                </Link>
+              </div>
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                {related.map((p) => (
+                  <ProductCard
+                    key={p.id}
+                    id={p.id}
+                    name={p.name}
+                    slug={p.product_web_meta?.slug ?? p.id}
+                    tagline={p.product_web_meta?.tagline}
+                    imageUrl={p.image_url}
+                    category={p.category}
+                    sellingPrice={p.selling_price}
+                    vastuDirection={p.product_web_meta?.vastu_direction}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
       </div>
-    </div>
+
+      <InquiryModal
+        open={inquiryOpen}
+        onOpenChange={setInquiryOpen}
+        productId={product.id}
+        productName={product.name}
+      />
+    </Layout>
   );
 }

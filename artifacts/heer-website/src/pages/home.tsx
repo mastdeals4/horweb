@@ -1,10 +1,429 @@
-export default function HomePage() {
+import { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
+import { ArrowRight, Shield, Star, Truck, Headphones, Sparkles, CheckCircle } from "lucide-react";
+import { supabase } from "@/lib/supabase";
+import { Layout } from "@/components/layout/Layout";
+import { ProductCard } from "@/components/shared/ProductCard";
+import { Button } from "@/components/ui/button";
+
+interface FeaturedProduct {
+  id: string;
+  name: string;
+  selling_price: number | null;
+  category: string | null;
+  image_url: string | null;
+  product_web_meta: { slug: string; tagline: string | null; vastu_direction: string[] | null } | null;
+}
+
+/* ── Decorative compass SVG ─────────────────────────────────────────── */
+function CompassRose({ className }: { className?: string }) {
   return (
-    <div className="min-h-screen bg-heer-cream flex items-center justify-center">
-      <div className="text-center">
-        <h1 className="font-heading text-4xl text-heer-text">House of Remedies</h1>
-        <p className="font-body text-heer-muted mt-2">by HEER — Loading...</p>
+    <svg viewBox="0 0 400 400" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
+      <circle cx="200" cy="200" r="185" stroke="#C05C32" strokeWidth="0.8" strokeDasharray="6 8" opacity="0.22" />
+      <circle cx="200" cy="200" r="155" stroke="#B8835A" strokeWidth="0.5" opacity="0.15" />
+      <circle cx="200" cy="200" r="120" stroke="#C05C32" strokeWidth="0.5" strokeDasharray="3 5" opacity="0.13" />
+      <circle cx="200" cy="200" r="85"  stroke="#B8835A" strokeWidth="0.5" opacity="0.11" />
+      <circle cx="200" cy="200" r="52"  stroke="#C05C32" strokeWidth="0.5" opacity="0.18" />
+      <line x1="200" y1="15"  x2="200" y2="385" stroke="#C05C32" strokeWidth="0.6" opacity="0.18" />
+      <line x1="15"  y1="200" x2="385" y2="200" stroke="#C05C32" strokeWidth="0.6" opacity="0.18" />
+      <line x1="69"  y1="69"  x2="331" y2="331" stroke="#B8835A" strokeWidth="0.4" opacity="0.11" />
+      <line x1="331" y1="69"  x2="69"  y2="331" stroke="#B8835A" strokeWidth="0.4" opacity="0.11" />
+      <polygon points="200,24 207,128 200,143 193,128" fill="#C05C32" opacity="0.55" />
+      <polygon points="200,376 193,272 200,257 207,272" fill="#7A6153" opacity="0.3" />
+      <polygon points="376,200 272,193 257,200 272,207" fill="#C05C32" opacity="0.42" />
+      <polygon points="24,200 128,207 143,200 128,193"  fill="#7A6153" opacity="0.28" />
+      <circle cx="200" cy="200" r="9" fill="#C05C32" opacity="0.45" />
+      <circle cx="200" cy="200" r="4" fill="#B8835A" opacity="0.75" />
+      {Array.from({ length: 32 }).map((_, i) => {
+        const a = (i * 360) / 32, r = (a * Math.PI) / 180, r1 = 155, r2 = i % 4 === 0 ? 143 : 150;
+        return <line key={i} x1={200+r1*Math.sin(r)} y1={200-r1*Math.cos(r)} x2={200+r2*Math.sin(r)} y2={200-r2*Math.cos(r)} stroke="#C05C32" strokeWidth={i%4===0?"1":"0.5"} opacity="0.18" />;
+      })}
+      <text x="200" y="11"  textAnchor="middle" fill="#C05C32" fontSize="11" fontFamily="serif" opacity="0.55">N</text>
+      <text x="200" y="397" textAnchor="middle" fill="#7A6153" fontSize="11" fontFamily="serif" opacity="0.4">S</text>
+      <text x="393" y="204" textAnchor="middle" fill="#C05C32" fontSize="11" fontFamily="serif" opacity="0.45">E</text>
+      <text x="7"   y="204" textAnchor="middle" fill="#7A6153" fontSize="11" fontFamily="serif" opacity="0.38">W</text>
+    </svg>
+  );
+}
+
+function MandalaRing({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 300 300" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
+      <circle cx="150" cy="150" r="140" stroke="#C05C32" strokeWidth="0.7" strokeDasharray="4 7" opacity="0.2"/>
+      <circle cx="150" cy="150" r="110" stroke="#B8835A" strokeWidth="0.5" opacity="0.14"/>
+      <circle cx="150" cy="150" r="80"  stroke="#C05C32" strokeWidth="0.5" strokeDasharray="2 5" opacity="0.14"/>
+      <circle cx="150" cy="150" r="50"  stroke="#B8835A" strokeWidth="0.5" opacity="0.11"/>
+      <circle cx="150" cy="150" r="22"  stroke="#C05C32" strokeWidth="0.8" opacity="0.22"/>
+      {Array.from({length:8}).map((_,i)=>{const a=(i*45*Math.PI)/180,x1=150+22*Math.sin(a),y1=150-22*Math.cos(a),x2=150+80*Math.sin(a),y2=150-80*Math.cos(a);return <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke="#C05C32" strokeWidth="0.5" opacity="0.16"/>})}
+      {Array.from({length:12}).map((_,i)=>{const a=(i*30*Math.PI)/180;return <circle key={i} cx={150+110*Math.sin(a)} cy={150-110*Math.cos(a)} r="2" fill="#C05C32" opacity="0.16"/>})}
+    </svg>
+  );
+}
+
+const SHOP_CATEGORIES = [
+  { name: "Vastu Items", desc: "Energy-balancing remedies for every direction", slug: "Vastu+Items", symbol: "◈", count: "77+" },
+  { name: "Astro Products", desc: "Planetary remedies & sacred tools", slug: "Astro+Products", symbol: "✦", count: "10+" },
+  { name: "Healing Items", desc: "Crystals, malas & healing energy tools", slug: "Healing+Items", symbol: "◎", count: "3+" },
+];
+
+const DIRECTIONS = [
+  { dir: "North", desc: "Wealth & Career", color: "bg-sky-50 border-sky-200" },
+  { dir: "North-East", desc: "Wisdom & Spirituality", color: "bg-emerald-50 border-emerald-200" },
+  { dir: "East", desc: "Health & Family", color: "bg-amber-50 border-amber-200" },
+  { dir: "South-East", desc: "Fire & Prosperity", color: "bg-orange-50 border-orange-200" },
+  { dir: "South", desc: "Fame & Reputation", color: "bg-red-50 border-red-200" },
+  { dir: "South-West", desc: "Stability & Relationships", color: "bg-yellow-50 border-yellow-200" },
+  { dir: "West", desc: "Creativity & Children", color: "bg-purple-50 border-purple-200" },
+  { dir: "North-West", desc: "Travel & Helpful People", color: "bg-teal-50 border-teal-200" },
+];
+
+const TRUST_ITEMS = [
+  { icon: <Shield className="w-4 h-4" />, label: "100% Authentic" },
+  { icon: <Star className="w-4 h-4" />, label: "Expert-Curated" },
+  { icon: <Truck className="w-4 h-4" />, label: "Pan-India Shipping" },
+  { icon: <Headphones className="w-4 h-4" />, label: "WhatsApp Support" },
+];
+
+const STEPS = [
+  { n: "01", title: "Identify Your Direction", desc: "Know which Vastu zone in your home needs balancing." },
+  { n: "02", title: "Choose Your Remedy", desc: "Browse by direction, concern or category — each product is placement-guided." },
+  { n: "03", title: "Feel the Shift", desc: "Place your remedy as guided and experience the energy transformation." },
+];
+
+export default function HomePage() {
+  const [products, setProducts] = useState<FeaturedProduct[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    supabase
+      .from("products")
+      .select("id, name, selling_price, category, image_url, product_web_meta(slug, tagline, vastu_direction)")
+      .eq("is_active", true)
+      .not("image_url", "is", null)
+      .limit(8)
+      .then(({ data }) => { setProducts((data as FeaturedProduct[]) ?? []); setLoading(false); });
+  }, []);
+
+  return (
+    <Layout>
+
+      {/* ══ HERO ══════════════════════════════════════════════════════════════ */}
+      <section className="relative flex items-center overflow-hidden bg-[#F5EDE0]">
+        {/* Warm layered background */}
+        <div className="absolute inset-0 pointer-events-none">
+          <div className="absolute inset-0" style={{background:"radial-gradient(ellipse 80% 100% at 60% 40%, #EDD8BB 0%, #F5EDE0 55%, #FDF6ED 100%)"}}/>
+          {/* Top-left grain texture overlay */}
+          <div className="absolute inset-0 opacity-[0.03]" style={{backgroundImage:"url(\"data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E\")"}}/>
+        </div>
+
+        {/* Compass watermark — right side */}
+        <div className="absolute right-0 top-1/2 -translate-y-1/2 w-[380px] h-[380px] pointer-events-none select-none opacity-70">
+          <CompassRose className="w-full h-full" />
+        </div>
+
+        {/* Mandala — upper left corner */}
+        <div className="absolute -left-16 -top-16 w-52 h-52 pointer-events-none select-none opacity-40">
+          <MandalaRing className="w-full h-full" />
+        </div>
+
+        {/* Decorative image frame — right side */}
+        <div className="absolute right-8 md:right-16 lg:right-28 top-1/2 -translate-y-1/2 hidden lg:block">
+          <div className="relative">
+            <div className="w-[190px] h-[230px] rounded-[22px] overflow-hidden border-[2px] border-heer-sand shadow-[0_16px_48px_rgba(192,92,50,0.16)] relative">
+              <div className="w-full h-full bg-gradient-to-br from-heer-stone to-heer-sand flex items-center justify-center">
+                <CompassRose className="w-28 h-28 opacity-40" />
+              </div>
+              <div className="absolute inset-0 bg-gradient-to-t from-heer-text/15 to-transparent"/>
+            </div>
+            <div className="absolute -bottom-5 -left-8 w-[96px] h-[110px] rounded-[14px] overflow-hidden border-[2px] border-white shadow-[0_6px_20px_rgba(0,0,0,0.10)]">
+              <div className="w-full h-full bg-gradient-to-br from-heer-cream-alt to-heer-stone flex items-center justify-center">
+                <MandalaRing className="w-12 h-12 opacity-50" />
+              </div>
+            </div>
+            <div className="absolute -top-3 -right-3 bg-heer-terra text-white rounded-full w-12 h-12 flex flex-col items-center justify-center shadow-md">
+              <span className="font-heading text-sm leading-none font-semibold">84</span>
+              <span className="font-accent text-[7px] uppercase tracking-wider">Items</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Hero content — compact */}
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-14 w-full">
+          <div className="max-w-[520px]">
+            <div className="flex items-center gap-2.5 mb-3">
+              <span className="w-5 h-px bg-heer-terra/50" />
+              <span className="font-accent text-[10px] uppercase tracking-[0.25em] text-heer-terra font-medium">Vastu · Remedies · Harmony</span>
+            </div>
+            <h1 className="font-heading text-3xl md:text-4xl lg:text-5xl text-heer-text leading-[1.1] mb-3 tracking-tight">
+              Ancient wisdom.<br />
+              <em className="text-heer-terra not-italic">A balanced,</em> peaceful home.
+            </h1>
+            <p className="font-body text-heer-muted text-sm md:text-base leading-relaxed mb-5 max-w-[420px]">
+              Hand-selected authentic Vastu remedies to restore energy, harmony and ease to every corner of your home.
+            </p>
+
+            {/* Stats row */}
+            <div className="flex items-center gap-5 mb-5 divide-x divide-heer-sand">
+              {[["84+", "Products"], ["500+", "Homes"], ["10+", "Yrs Expertise"]].map(([num, label]) => (
+                <div key={label} className="text-center first:pl-0 pl-5">
+                  <p className="font-heading text-lg text-heer-terra font-semibold leading-none">{num}</p>
+                  <p className="font-accent text-[9px] text-heer-muted uppercase tracking-wider mt-0.5">{label}</p>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap gap-2.5">
+              <Button asChild className="gap-2 font-accent text-sm tracking-wide shadow-sm shadow-heer-terra/20 h-9 px-4" data-testid="button-hero-shop">
+                <Link to="/products">Explore Remedies <ArrowRight className="w-3.5 h-3.5" /></Link>
+              </Button>
+              <Button asChild variant="outline" className="gap-2 font-accent text-sm border-heer-terra/30 text-heer-terra hover:bg-heer-terra/5 h-9 px-4" data-testid="button-hero-guide">
+                <Link to="/vastu-guide">Vastu Guide</Link>
+              </Button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ══ TRUST BAR ════════════════════════════════════════════════════════ */}
+      <div className="bg-heer-terra">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
+          <div className="flex flex-wrap items-center justify-center gap-0 divide-x divide-white/20">
+            {TRUST_ITEMS.map((item) => (
+              <div key={item.label} className="flex items-center gap-2 px-5 py-1 text-white">
+                <span className="opacity-80">{item.icon}</span>
+                <span className="font-accent text-xs font-medium tracking-wide opacity-90">{item.label}</span>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
-    </div>
+
+      {/* ══ SHOP BY CATEGORY ═════════════════════════════════════════════════ */}
+      <section className="py-16 bg-heer-cream">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="text-center mb-10">
+            <div className="inline-flex items-center gap-3 mb-2">
+              <span className="w-8 h-px bg-heer-gold/60" />
+              <span className="font-accent text-[10px] uppercase tracking-[0.22em] text-heer-gold">Browse by Type</span>
+              <span className="w-8 h-px bg-heer-gold/60" />
+            </div>
+            <h2 className="font-heading text-3xl text-heer-text">Our Collections</h2>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            {SHOP_CATEGORIES.map((cat) => (
+              <Link
+                key={cat.slug}
+                to={`/products?category=${cat.slug}`}
+                data-testid={`card-category-${cat.slug}`}
+                className="group relative bg-white rounded-2xl border border-heer-sand overflow-hidden hover:border-heer-terra/40 hover:shadow-[0_8px_32px_rgba(192,92,50,0.10)] transition-all duration-300"
+              >
+                {/* Top image band */}
+                <div className="h-32 bg-gradient-to-br from-heer-stone to-heer-cream-alt relative overflow-hidden flex items-center justify-center">
+                  <MandalaRing className="w-28 h-28 opacity-30 group-hover:opacity-50 transition-opacity" />
+                  <span className="absolute top-3 right-3 font-accent text-[10px] text-heer-muted bg-white/80 rounded-full px-2 py-0.5">{cat.count}</span>
+                </div>
+                <div className="p-5">
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className="text-heer-terra text-lg leading-none">{cat.symbol}</span>
+                    <h3 className="font-heading text-heer-text text-base font-semibold group-hover:text-heer-terra transition-colors">{cat.name}</h3>
+                  </div>
+                  <p className="font-body text-heer-muted text-sm leading-relaxed">{cat.desc}</p>
+                  <div className="flex items-center gap-1 mt-3 text-heer-terra font-accent text-xs font-medium">
+                    Shop now <ArrowRight className="w-3 h-3 group-hover:translate-x-1 transition-transform" />
+                  </div>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ══ FEATURED PRODUCTS ════════════════════════════════════════════════ */}
+      <section className="py-16" style={{background:"linear-gradient(180deg,#F5EFE6 0%,#FDF6ED 100%)"}}>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex items-end justify-between mb-8">
+            <div>
+              <div className="flex items-center gap-3 mb-1">
+                <span className="w-6 h-px bg-heer-gold/60" />
+                <span className="font-accent text-[10px] uppercase tracking-[0.22em] text-heer-gold">Handpicked for You</span>
+              </div>
+              <h2 className="font-heading text-3xl text-heer-text">Featured Remedies</h2>
+            </div>
+            <Button asChild variant="outline" size="sm" className="hidden sm:flex gap-1.5 border-heer-terra/30 text-heer-terra hover:bg-heer-terra/5 font-accent text-xs" data-testid="button-view-all-products">
+              <Link to="/products">View All <ArrowRight className="w-3.5 h-3.5" /></Link>
+            </Button>
+          </div>
+
+          {loading ? (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+              {[1,2,3,4,5,6,7,8].map(i=>(
+                <div key={i} className="bg-white rounded-xl border border-heer-sand animate-pulse">
+                  <div className="aspect-square bg-heer-stone rounded-t-xl"/>
+                  <div className="p-3 space-y-2"><div className="h-3 bg-heer-stone rounded w-3/4"/><div className="h-3 bg-heer-stone rounded w-1/2"/></div>
+                </div>
+              ))}
+            </div>
+          ) : products.length === 0 ? (
+            <div className="text-center py-12 bg-white/60 rounded-2xl border border-heer-sand">
+              <p className="font-heading text-heer-text">Remedies arriving soon.</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4" data-testid="grid-featured-products">
+              {products.map(p=>(
+                <ProductCard key={p.id} id={p.id} name={p.name} slug={p.product_web_meta?.slug??p.id} tagline={p.product_web_meta?.tagline} imageUrl={p.image_url} category={p.category} sellingPrice={p.selling_price} vastuDirection={p.product_web_meta?.vastu_direction} />
+              ))}
+            </div>
+          )}
+
+          <div className="text-center mt-6">
+            <Button asChild variant="outline" className="border-heer-terra/30 text-heer-terra font-accent text-sm gap-2" data-testid="button-view-all-products-mobile">
+              <Link to="/products">View All 84 Remedies <ArrowRight className="w-4 h-4" /></Link>
+            </Button>
+          </div>
+        </div>
+      </section>
+
+      {/* ══ VASTU DIRECTIONS ═════════════════════════════════════════════════ */}
+      <section className="py-16 bg-heer-cream relative overflow-hidden">
+        <div className="absolute right-0 bottom-0 w-80 h-80 pointer-events-none opacity-30">
+          <CompassRose className="w-full h-full" />
+        </div>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
+          <div className="text-center mb-10">
+            <div className="inline-flex items-center gap-3 mb-2">
+              <span className="w-8 h-px bg-heer-gold/60" />
+              <span className="font-accent text-[10px] uppercase tracking-[0.22em] text-heer-gold">By Direction</span>
+              <span className="w-8 h-px bg-heer-gold/60" />
+            </div>
+            <h2 className="font-heading text-3xl text-heer-text">Shop by Vastu Direction</h2>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3" data-testid="grid-directions">
+            {DIRECTIONS.map(d=>(
+              <Link key={d.dir} to={`/products?direction=${d.dir}`} data-testid={`card-direction-${d.dir}`}
+                className="group bg-white border border-heer-sand rounded-xl px-4 py-4 text-center hover:border-heer-terra/40 hover:shadow-md transition-all duration-200">
+                <div className="w-9 h-9 rounded-full border border-heer-terra/20 flex items-center justify-center mx-auto mb-2 group-hover:bg-heer-terra/8 transition-colors">
+                  <span className="font-heading text-heer-terra text-xs font-semibold">{d.dir.charAt(0)}{d.dir.includes("-")?d.dir.split("-")[1].charAt(0):""}</span>
+                </div>
+                <p className="font-heading text-heer-text text-xs font-semibold group-hover:text-heer-terra transition-colors leading-tight">{d.dir}</p>
+                <p className="font-body text-heer-muted text-[10px] mt-0.5 leading-tight">{d.desc}</p>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ══ HOW IT WORKS ═════════════════════════════════════════════════════ */}
+      <section className="py-16" style={{background:"#F5EDE0"}}>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="text-center mb-10">
+            <div className="inline-flex items-center gap-3 mb-2">
+              <span className="w-8 h-px bg-heer-gold/60" />
+              <span className="font-accent text-[10px] uppercase tracking-[0.22em] text-heer-gold">Simple Process</span>
+              <span className="w-8 h-px bg-heer-gold/60" />
+            </div>
+            <h2 className="font-heading text-3xl text-heer-text">How It Works</h2>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            {STEPS.map((s,i)=>(
+              <div key={i} className="relative bg-white border border-heer-sand rounded-2xl p-6 overflow-hidden" data-testid={`card-how-${i+1}`}>
+                <span className="absolute -top-2 -right-1 font-heading text-[6rem] font-bold leading-none text-heer-terra/5 select-none">{s.n}</span>
+                <div className="w-9 h-9 rounded-full bg-heer-terra/10 border border-heer-terra/20 flex items-center justify-center mb-4">
+                  <span className="font-heading text-heer-terra font-bold text-xs">{s.n}</span>
+                </div>
+                <h3 className="font-heading text-heer-text text-base font-semibold mb-2">{s.title}</h3>
+                <p className="font-body text-heer-muted text-sm leading-relaxed">{s.desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ══ WHY HEER — split banner ═══════════════════════════════════════════ */}
+      <section className="py-16 bg-heer-cream">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid md:grid-cols-2 gap-8 items-center">
+            {/* Left: decorative frame */}
+            <div className="relative flex justify-center">
+              <div className="relative">
+                <div className="w-[280px] h-[360px] rounded-[24px] bg-gradient-to-br from-heer-stone via-heer-cream-alt to-heer-sand border border-heer-sand shadow-[0_16px_48px_rgba(192,92,50,0.12)] flex items-center justify-center overflow-hidden">
+                  <CompassRose className="w-56 h-56 opacity-40" />
+                  <div className="absolute bottom-0 inset-x-0 h-1/3 bg-gradient-to-t from-heer-text/10 to-transparent"/>
+                </div>
+                {/* Floating stat card */}
+                <div className="absolute -right-8 top-10 bg-white border border-heer-sand rounded-xl shadow-lg px-4 py-3 text-center w-28">
+                  <p className="font-heading text-heer-terra text-2xl font-semibold">10+</p>
+                  <p className="font-accent text-[9px] text-heer-muted uppercase tracking-wider">Years of Expertise</p>
+                </div>
+                {/* Floating badge bottom */}
+                <div className="absolute -left-6 bottom-10 bg-heer-terra text-white rounded-xl shadow-lg px-4 py-3">
+                  <div className="flex items-center gap-2">
+                    <CheckCircle className="w-4 h-4" />
+                    <p className="font-accent text-xs font-medium">Vastu-Certified</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Right: text */}
+            <div>
+              <div className="flex items-center gap-3 mb-3">
+                <span className="w-6 h-px bg-heer-gold/60" />
+                <span className="font-accent text-[10px] uppercase tracking-[0.22em] text-heer-gold">Our Story</span>
+              </div>
+              <h2 className="font-heading text-3xl md:text-4xl text-heer-text mb-4 leading-tight">
+                Curated with intention,<br/>guided by ancient wisdom.
+              </h2>
+              <p className="font-body text-heer-muted leading-relaxed mb-4 text-[15px]">
+                With over a decade of experience in Vastu Shastra and energy healing, Prachi founded House of Remedies by HEER to make authentic, accessible Vastu solutions available to every home.
+              </p>
+              <p className="font-body text-heer-muted leading-relaxed text-[15px] mb-6">
+                Each product is personally vetted for quality, authenticity, and energetic potency. Our mission — help you create a home that works <em>with</em> you, not against you.
+              </p>
+              <div className="grid grid-cols-2 gap-4 mb-6">
+                {[
+                  {icon:<Sparkles className="w-4 h-4"/>, label:"Expert-curated products"},
+                  {icon:<Shield className="w-4 h-4"/>, label:"Authentic & fault-free"},
+                  {icon:<Truck className="w-4 h-4"/>, label:"Pan-India shipping"},
+                  {icon:<Star className="w-4 h-4"/>, label:"500+ homes served"},
+                ].map(item=>(
+                  <div key={item.label} className="flex items-center gap-2.5">
+                    <div className="w-7 h-7 rounded-full bg-heer-terra/10 flex items-center justify-center text-heer-terra shrink-0">{item.icon}</div>
+                    <p className="font-body text-heer-muted text-sm">{item.label}</p>
+                  </div>
+                ))}
+              </div>
+              <Button asChild variant="outline" className="gap-2 border-heer-terra/30 text-heer-terra hover:bg-heer-terra/5 font-accent text-sm" data-testid="button-vastu-guide-bio">
+                <Link to="/vastu-guide">Explore Vastu Guide <ArrowRight className="w-4 h-4" /></Link>
+              </Button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ══ CTA BANNER ═══════════════════════════════════════════════════════ */}
+      <section className="bg-heer-text relative overflow-hidden">
+        <div className="absolute inset-0 pointer-events-none">
+          <MandalaRing className="absolute -right-20 -top-20 w-80 h-80 opacity-10" />
+          <MandalaRing className="absolute -left-20 -bottom-20 w-60 h-60 opacity-8" />
+        </div>
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 text-center">
+          <p className="font-accent text-heer-gold text-xs uppercase tracking-[0.22em] mb-3">Ready to Transform Your Home?</p>
+          <h2 className="font-heading text-3xl md:text-4xl text-white mb-4">Begin your Vastu journey today.</h2>
+          <p className="font-body text-white/60 text-base mb-8 max-w-md mx-auto">Browse 84+ authentic remedies or get guidance directly from Prachi via WhatsApp.</p>
+          <div className="flex flex-wrap items-center justify-center gap-4">
+            <Button asChild size="lg" className="bg-heer-terra hover:bg-heer-terra-dark text-white gap-2 font-accent text-sm shadow-lg shadow-heer-terra/30">
+              <Link to="/products">Shop All Remedies <ArrowRight className="w-4 h-4" /></Link>
+            </Button>
+            <a href="https://wa.me/918275267680?text=Hi!%20I%20want%20guidance%20on%20Vastu%20remedies%20for%20my%20home." target="_blank" rel="noopener noreferrer">
+              <Button size="lg" variant="outline" className="border-white/20 text-white hover:bg-white/10 font-accent text-sm gap-2">
+                Chat on WhatsApp
+              </Button>
+            </a>
+          </div>
+        </div>
+      </section>
+
+    </Layout>
   );
 }

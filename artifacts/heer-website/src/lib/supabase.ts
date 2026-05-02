@@ -10,7 +10,7 @@ if (!supabaseUrl || !supabaseAnonKey) {
   );
 }
 
-export const supabase: SupabaseClient<Database> = createClient<Database>(supabaseUrl, supabaseAnonKey);
+export const supabase: SupabaseClient = createClient(supabaseUrl, supabaseAnonKey);
 
 export type Database = {
   public: {
@@ -55,17 +55,6 @@ export type Database = {
           created_at: string;
           updated_at: string;
         };
-        Insert: {
-          product_id: string;
-          slug: string;
-          tagline?: string | null;
-          vastu_direction?: string[] | null;
-          vastu_benefit?: string[] | null;
-          placement_note?: string | null;
-          where_to_use?: string | null;
-          expected_results?: string | null;
-          is_published?: boolean;
-        };
       };
       customers: {
         Row: {
@@ -91,16 +80,6 @@ export type Database = {
           value: string;
           updated_at: string;
         };
-        Insert: {
-          key: string;
-          value: string;
-          updated_at?: string;
-        };
-        Update: {
-          key?: string;
-          value?: string;
-          updated_at?: string;
-        };
       };
       inquiry_leads: {
         Row: {
@@ -115,16 +94,6 @@ export type Database = {
           source: string;
           created_at: string;
         };
-        Insert: {
-          name: string;
-          phone: string;
-          email?: string | null;
-          product_id?: string | null;
-          product_name?: string | null;
-          message?: string | null;
-          status?: "new" | "contacted" | "closed";
-          source?: string;
-        };
       };
       sales_orders: {
         Row: {
@@ -138,8 +107,15 @@ export type Database = {
       user_profiles: {
         Row: {
           id: string;
+          user_id: string;
           email: string;
+          name: string | null;
+          phone: string | null;
+          city: string | null;
           role: string;
+          customer_type: "B2C" | "B2B";
+          pending_b2b: boolean;
+          gst_number: string | null;
           created_at: string;
           updated_at: string;
         };
