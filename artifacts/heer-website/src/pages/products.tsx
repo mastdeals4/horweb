@@ -105,7 +105,7 @@ export default function ProductsPage() {
       }
 
       const { data } = await query.order("name");
-      let filtered = (data as Product[]) ?? [];
+      let filtered = (data as unknown as Product[]) ?? [];
 
       if (selectedDirections.length > 0) {
         filtered = filtered.filter((p) =>

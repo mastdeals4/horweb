@@ -107,14 +107,13 @@ export type Database = {
       user_profiles: {
         Row: {
           id: string;
-          user_id: string;
           email: string;
+          role: string;
           name: string | null;
           phone: string | null;
           city: string | null;
-          role: string;
-          customer_type: "B2C" | "B2B";
-          pending_b2b: boolean;
+          customer_type: "B2C" | "B2B" | null;
+          pending_b2b: boolean | null;
           gst_number: string | null;
           created_at: string;
           updated_at: string;

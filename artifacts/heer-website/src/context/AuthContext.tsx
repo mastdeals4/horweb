@@ -32,7 +32,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .from("user_profiles")
       .select("id, email, role, created_at, updated_at")
       .eq("email", email)
-      .maybeSingle();
+      .maybeSingle() as { data: UserProfile | null; error: unknown };
     setProfile(data ?? null);
   }
 

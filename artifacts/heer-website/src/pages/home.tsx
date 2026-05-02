@@ -101,7 +101,7 @@ export default function HomePage() {
       .eq("is_active", true)
       .not("image_url", "is", null)
       .limit(8)
-      .then(({ data }) => { setProducts((data as FeaturedProduct[]) ?? []); setLoading(false); });
+      .then(({ data }) => { setProducts((data as unknown as FeaturedProduct[]) ?? []); setLoading(false); });
   }, []);
 
   return (

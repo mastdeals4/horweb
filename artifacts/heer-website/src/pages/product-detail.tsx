@@ -68,7 +68,7 @@ export default function ProductDetailPage() {
   const [inquiryOpen, setInquiryOpen] = useState(false);
   const [zoomActive, setZoomActive] = useState(false);
 
-  const isB2B = profile?.customer_type === "B2B";
+  const isB2B = profile?.customer_type === "B2B" || profile?.role === "B2B";
 
   useEffect(() => {
     if (!slug) return;
@@ -109,14 +109,14 @@ export default function ProductDetailPage() {
               .eq("is_active", true)
               .neq("id", pd.id)
               .limit(4);
-            setRelated((relData as RelatedProduct[]) ?? []);
+            setRelated((relData as unknown as RelatedProduct[]) ?? []);
           }
         }
         setLoading(false);
         return;
       }
 
-      const raw = data as {
+      const raw = data as unknown as {
         id: string; slug: string; tagline: string | null;
         vastu_direction: string[] | null; vastu_benefit: string[] | null;
         placement_note: string | null; where_to_use: string | null;
@@ -146,14 +146,14 @@ export default function ProductDetailPage() {
           .eq("is_active", true)
           .neq("id", raw.products.id)
           .limit(4);
-        setRelated((relData as RelatedProduct[]) ?? []);
+        setRelated((relData as unknown as RelatedProduct[]) ?? []);
       }
 
       if (isB2B && profile) {
         try {
           const { data: rpcData } = await supabase.rpc("get_b2b_rate", {
             p_product_id: raw.products.id,
-            p_user_id: profile.user_id,
+            p_user_id: profile.id,
           });
           setB2bRate(typeof rpcData === "number" ? rpcData : null);
         } catch {
