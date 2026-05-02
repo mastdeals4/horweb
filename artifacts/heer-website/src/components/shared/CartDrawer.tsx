@@ -1,0 +1,534 @@
+import { useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { Minus, Plus, Trash2, ShoppingBag, ArrowRight, Package, ShieldCheck, Loader2, CheckCircle, AlertTriangle } from "lucide-react";
+import { useCart } from "@/context/CartContext";
+import { useAuth } from "@/context/AuthContext";
+import { useShoppingMode } from "@/context/ShoppingModeContext";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetFooter, SheetClose } from "@/components/ui/sheet";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { openRazorpayCheckout } from "@/lib/razorpay";
+import { supabase } from "@/lib/supabase";
+
+type CheckoutStep = "cart" | "details" | "processing" | "success" | "error";
+
+interface CheckoutResult {
+  so_number: string;
+  sales_order_id: string;
+}
+
+export function CartDrawer() {
+  const { items, isOpen, closeCart, setQuantity, removeItem, subtotal, clear } = useCart();
+  const { user, profile } = useAuth();
+  const { isShoppingMode } = useShoppingMode();
+  const navigate = useNavigate();
+
+  const [step, setStep] = useState<CheckoutStep>("cart");
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [address, setAddress] = useState("");
+  const [city, setCity] = useState("");
+  const [state, setState] = useState("");
+  const [pincode, setPincode] = useState("");
+  const [errorMessage, setErrorMessage] = useState("");
+  const [result, setResult] = useState<CheckoutResult | null>(null);
+
+  // Reset step when cart re-opens.
+  useEffect(() => {
+    if (isOpen) setStep("cart");
+  }, [isOpen]);
+
+  // Prefill from profile when entering checkout.
+  useEffect(() => {
+    if (step === "details") {
+      setName((curr) => curr || profile?.name || user?.email?.split("@")[0] || "");
+      setEmail((curr) => curr || user?.email || "");
+      setPhone((curr) => curr || profile?.phone || "");
+      setAddress((curr) => curr || profile?.address || "");
+      setCity((curr) => curr || profile?.city || "");
+      setState((curr) => curr || profile?.state || "");
+      setPincode((curr) => curr || profile?.pincode || "");
+    }
+  }, [step, profile, user]);
+
+  function handleContinueToDetails() {
+    setErrorMessage("");
+    if (!user) {
+      // Send the user to login, then back to the cart.
+      closeCart();
+      navigate("/login", { state: { from: "/products" } });
+      return;
+    }
+    setStep("details");
+  }
+
+  async function handleCheckout(e: React.FormEvent) {
+    e.preventDefault();
+    setErrorMessage("");
+
+    if (!name.trim() || !email.trim() || !phone.trim() || !address.trim() || !city.trim() || !state.trim() || !pincode.trim()) {
+      setErrorMessage("Please complete all delivery fields before paying.");
+      return;
+    }
+    if (items.length === 0) {
+      setErrorMessage("Your cart is empty.");
+      return;
+    }
+
+    setStep("processing");
+
+    // The server prices the cart authoritatively from the products table —
+    // we only send product_id + quantity. The client unit_price is for UI only.
+    const apiItems = items.map((it) => ({
+      product_id: it.productId,
+      quantity: it.quantity,
+    }));
+
+    // The checkout endpoints require a valid Supabase JWT — the server
+    // derives the authoritative customer_id from the token, never from
+    // the body.
+    const { data: sessionData } = await supabase.auth.getSession();
+    const accessToken = sessionData.session?.access_token;
+    if (!accessToken) {
+      setStep("error");
+      setErrorMessage("Please sign in again to complete checkout.");
+      return;
+    }
+    const authHeaders = {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    };
+
+    try {
+      // 1. Create Razorpay order on the server.
+      const orderRes = await fetch("/api/razorpay/order", {
+        method: "POST",
+        headers: authHeaders,
+        body: JSON.stringify({ items: apiItems }),
+      });
+
+      if (!orderRes.ok) {
+        const body = await orderRes.json().catch(() => ({}));
+        const detail = body?.message || body?.error || `HTTP ${orderRes.status}`;
+        throw new Error(`Could not start payment: ${detail}`);
+      }
+
+      const orderData = (await orderRes.json()) as {
+        razorpay_order_id: string;
+        razorpay_key_id: string;
+        amount_paise: number;
+        currency: string;
+      };
+
+      // 2. Open Razorpay checkout modal.
+      await new Promise<void>((resolve, reject) => {
+        let settled = false;
+
+        openRazorpayCheckout({
+          key: orderData.razorpay_key_id,
+          amount: orderData.amount_paise,
+          currency: orderData.currency,
+          name: "House of Remedies by HEER",
+          description: `${items.length} item${items.length === 1 ? "" : "s"}`,
+          order_id: orderData.razorpay_order_id,
+          theme: { color: "#C05C32" },
+          prefill: { name, email, contact: phone },
+          modal: {
+            confirm_close: true,
+            ondismiss: () => {
+              if (settled) return;
+              settled = true;
+              reject(new Error("Payment was cancelled."));
+            },
+          },
+          handler: async (resp) => {
+            if (settled) return;
+            settled = true;
+            try {
+              const verifyRes = await fetch("/api/razorpay/verify", {
+                method: "POST",
+                headers: authHeaders,
+                body: JSON.stringify({
+                  razorpay_order_id: resp.razorpay_order_id,
+                  razorpay_payment_id: resp.razorpay_payment_id,
+                  razorpay_signature: resp.razorpay_signature,
+                  items: apiItems,
+                  customer: {
+                    name,
+                    phone,
+                    address,
+                    city,
+                    state,
+                    pincode,
+                  },
+                }),
+              });
+
+              if (!verifyRes.ok) {
+                const body = await verifyRes.json().catch(() => ({}));
+                throw new Error(body?.message || body?.error || `HTTP ${verifyRes.status}`);
+              }
+
+              const verifyData = (await verifyRes.json()) as CheckoutResult;
+              setResult(verifyData);
+              clear();
+              setStep("success");
+              resolve();
+            } catch (err) {
+              reject(err);
+            }
+          },
+        }).catch((err) => {
+          if (settled) return;
+          settled = true;
+          reject(err);
+        });
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Something went wrong.";
+      setErrorMessage(msg);
+      setStep("error");
+    }
+  }
+
+  return (
+    <Sheet open={isOpen} onOpenChange={(open) => (open ? null : closeCart())}>
+      <SheetContent>
+        <SheetHeader>
+          <SheetTitle className="flex items-center gap-2">
+            <ShoppingBag className="w-4 h-4 text-heer-terra" />
+            {step === "success" ? "Order Confirmed" : step === "details" ? "Delivery Details" : "Your Cart"}
+          </SheetTitle>
+          <SheetDescription className="sr-only">
+            {step === "details"
+              ? "Enter your delivery details and pay securely with Razorpay."
+              : step === "success"
+                ? "Your order has been placed."
+                : step === "error"
+                  ? "There was a problem with your payment."
+                  : "Review the items in your cart before checkout."}
+          </SheetDescription>
+        </SheetHeader>
+
+        {/* ── CART STEP ─────────────────────────────────────────────── */}
+        {step === "cart" && (
+          <>
+            <div className="flex-1 overflow-y-auto px-5 py-4" data-testid="cart-items-list">
+              {items.length === 0 ? (
+                <div className="flex flex-col items-center justify-center h-full text-center gap-3 py-12">
+                  <div className="w-14 h-14 bg-heer-stone/60 rounded-full flex items-center justify-center">
+                    <ShoppingBag className="w-6 h-6 text-heer-muted" />
+                  </div>
+                  <div>
+                    <p className="font-heading text-heer-text font-semibold">Your cart is empty</p>
+                    <p className="font-body text-heer-muted text-sm mt-1 max-w-xs">
+                      Browse our products and add items you love to start a checkout.
+                    </p>
+                  </div>
+                  <SheetClose asChild>
+                    <Button asChild variant="outline" className="mt-2" data-testid="button-cart-browse">
+                      <Link to="/products">Browse Products</Link>
+                    </Button>
+                  </SheetClose>
+                </div>
+              ) : (
+                <ul className="space-y-3">
+                  {items.map((it) => (
+                    <li
+                      key={it.productId}
+                      className="flex gap-3 bg-white border border-heer-sand rounded-xl p-3"
+                      data-testid={`cart-item-${it.productId}`}
+                    >
+                      <Link
+                        to={`/products/${it.slug}`}
+                        onClick={closeCart}
+                        className="w-16 h-16 shrink-0 rounded-lg overflow-hidden bg-heer-stone/60 border border-heer-sand"
+                      >
+                        {it.imageUrl ? (
+                          <img src={it.imageUrl} alt={it.name} className="w-full h-full object-cover" />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center">
+                            <Package className="w-5 h-5 text-heer-sand" />
+                          </div>
+                        )}
+                      </Link>
+                      <div className="flex-1 min-w-0 flex flex-col">
+                        <Link
+                          to={`/products/${it.slug}`}
+                          onClick={closeCart}
+                          className="font-accent text-sm text-heer-text font-medium leading-snug line-clamp-2 hover:text-heer-terra"
+                        >
+                          {it.name}
+                        </Link>
+                        <p className="font-body text-xs text-heer-muted mt-0.5">
+                          ₹{it.unitPrice.toLocaleString("en-IN")}
+                          {it.unit ? ` / ${it.unit}` : ""}
+                        </p>
+                        <div className="flex items-center justify-between mt-2">
+                          <div className="flex items-center gap-1 border border-heer-sand rounded-lg overflow-hidden">
+                            <button
+                              onClick={() => setQuantity(it.productId, it.quantity - 1)}
+                              className="w-7 h-7 flex items-center justify-center hover:bg-heer-stone/70 transition-colors"
+                              aria-label="Decrease quantity"
+                              data-testid={`button-qty-decrease-${it.productId}`}
+                            >
+                              <Minus className="w-3 h-3" />
+                            </button>
+                            <span
+                              className="w-7 text-center font-accent text-sm text-heer-text"
+                              data-testid={`text-qty-${it.productId}`}
+                            >
+                              {it.quantity}
+                            </span>
+                            <button
+                              onClick={() => setQuantity(it.productId, it.quantity + 1)}
+                              className="w-7 h-7 flex items-center justify-center hover:bg-heer-stone/70 transition-colors"
+                              aria-label="Increase quantity"
+                              data-testid={`button-qty-increase-${it.productId}`}
+                            >
+                              <Plus className="w-3 h-3" />
+                            </button>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-heading text-sm text-heer-terra font-semibold" data-testid={`text-line-total-${it.productId}`}>
+                              ₹{(it.unitPrice * it.quantity).toLocaleString("en-IN")}
+                            </span>
+                            <button
+                              onClick={() => removeItem(it.productId)}
+                              className="text-heer-muted hover:text-red-500 p-1 rounded-md hover:bg-red-50 transition-colors"
+                              aria-label="Remove item"
+                              data-testid={`button-remove-${it.productId}`}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            {items.length > 0 && (
+              <SheetFooter>
+                <div className="flex items-center justify-between font-accent text-sm text-heer-muted">
+                  <span>Subtotal</span>
+                  <span className="font-heading text-heer-text font-semibold text-base" data-testid="text-cart-subtotal">
+                    ₹{subtotal.toLocaleString("en-IN")}
+                  </span>
+                </div>
+                <p className="font-body text-[11px] text-heer-muted -mt-1">
+                  Taxes & shipping calculated at checkout if applicable.
+                </p>
+                <Button
+                  size="lg"
+                  className="w-full gap-2 bg-heer-terra hover:bg-heer-terra-dark text-white"
+                  onClick={handleContinueToDetails}
+                  disabled={!isShoppingMode}
+                  data-testid="button-proceed-checkout"
+                >
+                  {isShoppingMode ? (
+                    <>
+                      Proceed to Checkout
+                      <ArrowRight className="w-4 h-4" />
+                    </>
+                  ) : (
+                    "Checkout disabled"
+                  )}
+                </Button>
+                {!isShoppingMode && (
+                  <p className="text-[11px] font-body text-heer-muted text-center -mt-1">
+                    Direct checkout is currently unavailable. Please use Inquiry instead.
+                  </p>
+                )}
+              </SheetFooter>
+            )}
+          </>
+        )}
+
+        {/* ── DETAILS / CHECKOUT FORM ───────────────────────────────── */}
+        {step === "details" && (
+          <form
+            onSubmit={handleCheckout}
+            className="flex-1 flex flex-col min-h-0"
+            data-testid="form-checkout"
+          >
+            <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+              <div className="bg-heer-cream-alt/50 border border-heer-sand rounded-lg p-3 flex items-start gap-2">
+                <ShieldCheck className="w-4 h-4 text-heer-green mt-0.5 shrink-0" />
+                <p className="font-body text-xs text-heer-muted leading-relaxed">
+                  Payments are processed securely by Razorpay. We don't store your card details.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3">
+                <Field label="Full Name *">
+                  <Input value={name} onChange={(e) => setName(e.target.value)} required data-testid="input-checkout-name" />
+                </Field>
+                <Field label="Email *">
+                  <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required data-testid="input-checkout-email" />
+                </Field>
+                <Field label="Phone *">
+                  <Input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} required data-testid="input-checkout-phone" />
+                </Field>
+                <Field label="Delivery Address *">
+                  <Textarea
+                    value={address}
+                    onChange={(e) => setAddress(e.target.value)}
+                    rows={2}
+                    required
+                    data-testid="input-checkout-address"
+                  />
+                </Field>
+                <div className="grid grid-cols-2 gap-3">
+                  <Field label="City *">
+                    <Input value={city} onChange={(e) => setCity(e.target.value)} required data-testid="input-checkout-city" />
+                  </Field>
+                  <Field label="State *">
+                    <Input value={state} onChange={(e) => setState(e.target.value)} required data-testid="input-checkout-state" />
+                  </Field>
+                </div>
+                <Field label="Pincode *">
+                  <Input
+                    value={pincode}
+                    onChange={(e) => setPincode(e.target.value)}
+                    inputMode="numeric"
+                    pattern="[0-9]{6}"
+                    required
+                    data-testid="input-checkout-pincode"
+                  />
+                </Field>
+              </div>
+
+              <div className="bg-white border border-heer-sand rounded-lg p-3 space-y-1.5">
+                <div className="flex items-center justify-between font-body text-sm">
+                  <span className="text-heer-muted">Items</span>
+                  <span className="text-heer-text">{items.length}</span>
+                </div>
+                <div className="flex items-center justify-between font-accent text-base">
+                  <span className="text-heer-text font-medium">Total</span>
+                  <span className="font-heading text-heer-terra font-semibold" data-testid="text-checkout-total">
+                    ₹{subtotal.toLocaleString("en-IN")}
+                  </span>
+                </div>
+              </div>
+
+              {errorMessage && (
+                <p className="text-sm text-red-600 font-body" data-testid="text-checkout-error">
+                  {errorMessage}
+                </p>
+              )}
+            </div>
+
+            <SheetFooter>
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setStep("cart")}
+                  className="flex-1"
+                  data-testid="button-checkout-back"
+                >
+                  Back
+                </Button>
+                <Button
+                  type="submit"
+                  className="flex-1 bg-heer-terra hover:bg-heer-terra-dark text-white"
+                  data-testid="button-pay-now"
+                >
+                  Pay ₹{subtotal.toLocaleString("en-IN")}
+                </Button>
+              </div>
+            </SheetFooter>
+          </form>
+        )}
+
+        {/* ── PROCESSING ────────────────────────────────────────────── */}
+        {step === "processing" && (
+          <div className="flex-1 flex flex-col items-center justify-center gap-3 px-6 py-12 text-center">
+            <Loader2 className="w-10 h-10 text-heer-terra animate-spin" />
+            <p className="font-heading text-heer-text">Opening secure payment…</p>
+            <p className="font-body text-sm text-heer-muted">
+              Don't refresh or close this window.
+            </p>
+          </div>
+        )}
+
+        {/* ── SUCCESS ───────────────────────────────────────────────── */}
+        {step === "success" && (
+          <div className="flex-1 flex flex-col items-center justify-center gap-4 px-6 py-12 text-center">
+            <div className="w-16 h-16 bg-emerald-100 rounded-full flex items-center justify-center">
+              <CheckCircle className="w-9 h-9 text-emerald-600" />
+            </div>
+            <div>
+              <p className="font-heading text-heer-text text-lg font-semibold">Thank you!</p>
+              <p className="font-body text-sm text-heer-muted mt-1">
+                Your order{result?.so_number ? ` ${result.so_number}` : ""} has been confirmed.
+              </p>
+            </div>
+            <p className="font-body text-xs text-heer-muted max-w-xs">
+              Our team will reach out shortly with shipping details. You can also see this order under My Account.
+            </p>
+            <div className="flex gap-2 w-full mt-2">
+              <Button asChild variant="outline" className="flex-1" onClick={() => closeCart()} data-testid="button-success-account">
+                <Link to="/account">My Orders</Link>
+              </Button>
+              <Button
+                className="flex-1 bg-heer-terra hover:bg-heer-terra-dark text-white"
+                onClick={() => closeCart()}
+                data-testid="button-success-continue"
+              >
+                Continue Shopping
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {/* ── ERROR ─────────────────────────────────────────────────── */}
+        {step === "error" && (
+          <div className="flex-1 flex flex-col items-center justify-center gap-4 px-6 py-12 text-center">
+            <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center">
+              <AlertTriangle className="w-9 h-9 text-red-600" />
+            </div>
+            <div>
+              <p className="font-heading text-heer-text text-lg font-semibold">Payment didn't go through</p>
+              <p className="font-body text-sm text-heer-muted mt-1" data-testid="text-error-message">
+                {errorMessage || "Please try again."}
+              </p>
+            </div>
+            <div className="flex gap-2 w-full mt-2">
+              <Button
+                variant="outline"
+                className="flex-1"
+                onClick={() => setStep("cart")}
+                data-testid="button-error-back"
+              >
+                Back to Cart
+              </Button>
+              <Button
+                className="flex-1 bg-heer-terra hover:bg-heer-terra-dark text-white"
+                onClick={() => setStep("details")}
+                data-testid="button-error-retry"
+              >
+                Try Again
+              </Button>
+            </div>
+          </div>
+        )}
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="space-y-1.5">
+      <Label className="text-xs">{label}</Label>
+      {children}
+    </div>
+  );
+}

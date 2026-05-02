@@ -1,8 +1,9 @@
 import { useState, useRef, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Menu, X, User, ShoppingBag, ChevronDown, Search } from "lucide-react";
+import { Menu, X, User, ShoppingBag, ChevronDown, ShoppingCart } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useShoppingMode } from "@/context/ShoppingModeContext";
+import { useCart } from "@/context/CartContext";
 import { cn } from "@/lib/utils";
 
 const CATEGORIES = [
@@ -63,6 +64,7 @@ export function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const { user, profile, signOut } = useAuth();
   const { isShoppingMode } = useShoppingMode();
+  const { itemCount, openCart } = useCart();
   const location = useLocation();
 
   const isActive = (path: string) => location.pathname === path;
@@ -130,6 +132,25 @@ export function Navbar() {
                 <span className="hidden lg:inline-flex items-center gap-1 bg-heer-gold/12 text-heer-gold border border-heer-gold/25 rounded-full px-2.5 py-1 text-[10px] font-accent font-medium tracking-wide">
                   <ShoppingBag className="w-3 h-3" /> Shop
                 </span>
+              )}
+
+              {isShoppingMode && (
+                <button
+                  onClick={openCart}
+                  className="relative flex items-center justify-center w-9 h-9 rounded-lg text-heer-text/80 hover:text-heer-terra hover:bg-heer-terra/5 transition-colors"
+                  aria-label="Open cart"
+                  data-testid="button-open-cart"
+                >
+                  <ShoppingCart className="w-4 h-4" />
+                  {itemCount > 0 && (
+                    <span
+                      className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 bg-heer-terra text-white text-[10px] font-accent font-semibold rounded-full flex items-center justify-center shadow"
+                      data-testid="badge-cart-count"
+                    >
+                      {itemCount}
+                    </span>
+                  )}
+                </button>
               )}
 
               {user ? (

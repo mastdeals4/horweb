@@ -11,7 +11,8 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 - **Package manager**: pnpm
 - **TypeScript version**: 5.9
 - **API framework**: Express 5
-- **Database**: PostgreSQL + Drizzle ORM (API server) + Supabase (frontend)
+- **Database**: PostgreSQL + Drizzle ORM (API server) + Supabase (frontend, also reachable from the API server via `@supabase/supabase-js` service-role client for server-side writes that bypass RLS)
+- **Payments**: Razorpay (orders + HMAC signature verification, server-side only)
 - **Validation**: Zod (`zod/v4`), `drizzle-zod`
 - **API codegen**: Orval (from OpenAPI spec)
 - **Build**: esbuild (CJS bundle)
@@ -33,7 +34,9 @@ See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and pa
 - **Database**: Supabase (direct client, no API server)
 - **Auth**: Supabase Auth via `AuthContext`
 - **Routing**: `react-router-dom` v7
-- **State**: React Context (`ShoppingModeContext`, `AuthContext`)
+- **State**: React Context (`ShoppingModeContext`, `AuthContext`, `CartContext`)
+- **Cart**: localStorage-persisted (`heer.cart.v1`); cart drawer + Razorpay checkout
+- **Payments**: Razorpay (server-side order creation + signature verification on the API server)
 - **UI**: Custom components built on Radix UI primitives (shadcn-style)
 
 #### Pages
@@ -44,6 +47,14 @@ See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and pa
 - `/login` — Two-tab login/register with Supabase Auth (no GST capture; signup upserts a `customers` row)
 - `/account` — Protected route: profile (backed by `customers` row matched by email), inquiry history, orders / invoices / delivery challans; shows "Admin Settings" link when the matching `user_profiles.role` is `admin` or `staff`
 - `/admin/settings` — Admin-only page to toggle `settings.shopping_mode` (ON/OFF) via Supabase RLS-protected upsert
+
+#### Cart & Checkout (Razorpay)
+- `CartContext` (`src/context/CartContext.tsx`) — items + open/close drawer state, persisted to localStorage `heer.cart.v1`
+- `CartDrawer` (`src/components/shared/CartDrawer.tsx`) — slide-in cart with steps: cart → details → processing → success/error
+- `Add to Cart` / `Buy Now` buttons appear on the product detail page only when Shopping Mode is ON, the product has a price, and the visitor is not a B2B account
+- `Navbar` shows a cart icon + count badge whenever Shopping Mode is ON
+- `Proceed to Checkout` requires login → redirects to `/login` if unauthenticated
+- Razorpay checkout.js is loaded lazily from CDN (`src/lib/razorpay.ts`); the public key is returned from the server's order endpoint (no `VITE_RAZORPAY_*` env var needed)
 
 #### Shared Components
 - `Layout` — wraps all pages (Navbar + Footer + WhatsApp sticky button)

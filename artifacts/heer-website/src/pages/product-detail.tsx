@@ -14,10 +14,13 @@ import {
   Heart,
   Share2,
   ChevronRight,
+  ShoppingCart,
+  Zap,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useShoppingMode } from "@/context/ShoppingModeContext";
 import { useAuth } from "@/context/AuthContext";
+import { useCart } from "@/context/CartContext";
 import { Layout } from "@/components/layout/Layout";
 import { InquiryModal } from "@/components/shared/InquiryModal";
 import { ProductCard } from "@/components/shared/ProductCard";
@@ -60,6 +63,7 @@ export default function ProductDetailPage() {
   const navigate = useNavigate();
   const { isShoppingMode } = useShoppingMode();
   const { profile } = useAuth();
+  const { addItem, openCart } = useCart();
 
   const [product, setProduct] = useState<ProductDetail | null>(null);
   const [related, setRelated] = useState<RelatedProduct[]>([]);
@@ -67,6 +71,7 @@ export default function ProductDetailPage() {
   const [loading, setLoading] = useState(true);
   const [inquiryOpen, setInquiryOpen] = useState(false);
   const [zoomActive, setZoomActive] = useState(false);
+  const [addedFlash, setAddedFlash] = useState(false);
 
   const isB2B = profile?.category === "B2B";
 
@@ -380,32 +385,81 @@ export default function ProductDetailPage() {
               </div>
 
               {/* CTAs */}
-              <div className="grid grid-cols-2 gap-2.5" data-testid="block-cta">
-                <Button
-                  size="lg"
-                  variant="outline"
-                  onClick={() => setInquiryOpen(true)}
-                  className="gap-2 border-heer-terra/30 text-heer-terra hover:bg-heer-terra/5 font-accent text-sm"
-                  data-testid="button-send-inquiry"
-                >
-                  <MessageCircle className="w-4 h-4" />
-                  Send Inquiry
-                </Button>
-                <Button
-                  size="lg"
-                  asChild
-                  className="gap-2 bg-[#25D366] hover:bg-[#20bd5a] text-white font-accent text-sm shadow-md shadow-green-500/20"
-                  data-testid="button-whatsapp-product"
-                >
-                  <a
-                    href={`https://wa.me/918275267680?text=${encodeURIComponent(whatsappProductText)}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
+              <div className="space-y-2.5" data-testid="block-cta">
+                {/* Shopping Mode ON + price available → Add to Cart / Buy Now */}
+                {isShoppingMode && hasPrice && !isB2B && (
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <Button
+                      size="lg"
+                      variant="outline"
+                      onClick={() => {
+                        addItem({
+                          productId: product.id,
+                          name: product.name,
+                          imageUrl: product.image_url,
+                          unit: product.unit,
+                          unitPrice: displayPrice!,
+                          slug: meta?.slug ?? product.id,
+                        });
+                        setAddedFlash(true);
+                        setTimeout(() => setAddedFlash(false), 1500);
+                      }}
+                      className="gap-2 border-heer-terra/40 text-heer-terra hover:bg-heer-terra/5 font-accent text-sm"
+                      data-testid="button-add-to-cart"
+                    >
+                      <ShoppingCart className="w-4 h-4" />
+                      {addedFlash ? "Added!" : "Add to Cart"}
+                    </Button>
+                    <Button
+                      size="lg"
+                      onClick={() => {
+                        addItem({
+                          productId: product.id,
+                          name: product.name,
+                          imageUrl: product.image_url,
+                          unit: product.unit,
+                          unitPrice: displayPrice!,
+                          slug: meta?.slug ?? product.id,
+                        });
+                        openCart();
+                      }}
+                      className="gap-2 bg-heer-terra hover:bg-heer-terra-dark text-white font-accent text-sm shadow-md shadow-orange-500/20"
+                      data-testid="button-buy-now"
+                    >
+                      <Zap className="w-4 h-4" />
+                      Buy Now
+                    </Button>
+                  </div>
+                )}
+
+                {/* Inquiry + WhatsApp — always shown */}
+                <div className="grid grid-cols-2 gap-2.5">
+                  <Button
+                    size="lg"
+                    variant="outline"
+                    onClick={() => setInquiryOpen(true)}
+                    className="gap-2 border-heer-terra/30 text-heer-terra hover:bg-heer-terra/5 font-accent text-sm"
+                    data-testid="button-send-inquiry"
                   >
-                    <Phone className="w-4 h-4" />
-                    WhatsApp
-                  </a>
-                </Button>
+                    <MessageCircle className="w-4 h-4" />
+                    Send Inquiry
+                  </Button>
+                  <Button
+                    size="lg"
+                    asChild
+                    className="gap-2 bg-[#25D366] hover:bg-[#20bd5a] text-white font-accent text-sm shadow-md shadow-green-500/20"
+                    data-testid="button-whatsapp-product"
+                  >
+                    <a
+                      href={`https://wa.me/918275267680?text=${encodeURIComponent(whatsappProductText)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <Phone className="w-4 h-4" />
+                      WhatsApp
+                    </a>
+                  </Button>
+                </div>
               </div>
 
               {/* Trust strip */}
