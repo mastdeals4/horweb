@@ -13,7 +13,24 @@ interface FeaturedProduct {
   selling_price: number | null;
   category: string | null;
   image_url: string | null;
+  short_description: string | null;
   product_web_meta: { slug: string; tagline: string | null; vastu_direction: string[] | null } | null;
+  product_images: { url: string; is_primary: boolean; sort_order: number }[] | null;
+}
+
+// Pick the best display image: primary first, then lowest sort_order, then
+// fall back to products.image_url for legacy rows that don't have any
+// product_images yet.
+function pickPrimaryImage(
+  images: { url: string; is_primary: boolean; sort_order: number }[] | null | undefined,
+  fallback: string | null,
+): string | null {
+  if (!images || images.length === 0) return fallback;
+  const sorted = [...images].sort((a, b) => {
+    if (a.is_primary !== b.is_primary) return a.is_primary ? -1 : 1;
+    return (a.sort_order ?? 0) - (b.sort_order ?? 0);
+  });
+  return sorted[0]?.url ?? fallback;
 }
 
 /* ── Decorative compass SVG ─────────────────────────────────────────── */
@@ -100,13 +117,25 @@ export default function HomePage() {
   const isB2B = profile?.category === "B2B";
 
   useEffect(() => {
+    // Note: `show_on_website = true` is also enforced by RLS on the backend.
+    // The explicit filter keeps the query plan predictable and signals intent.
     supabase
       .from("products")
-      .select("id, name, selling_price, category, image_url, product_web_meta(slug, tagline, vastu_direction)")
+      .select(`id, name, selling_price, category, image_url, short_description,
+               product_web_meta(slug, tagline, vastu_direction),
+               product_images(url, is_primary, sort_order)`)
       .eq("is_active", true)
-      .not("image_url", "is", null)
+      .eq("show_on_website", true)
       .limit(8)
-      .then(({ data }) => { setProducts((data as unknown as FeaturedProduct[]) ?? []); setLoading(false); });
+      .then(({ data }) => {
+        const rows = (data as unknown as FeaturedProduct[]) ?? [];
+        // Show products that have *any* image (gallery or legacy image_url).
+        const visible = rows.filter(
+          (p) => (p.product_images && p.product_images.length > 0) || p.image_url,
+        );
+        setProducts(visible);
+        setLoading(false);
+      });
   }, []);
 
   // Fetch B2B rate cards for the featured products (only for B2B customers).
@@ -303,7 +332,18 @@ export default function HomePage() {
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4" data-testid="grid-featured-products">
               {products.map(p=>(
-                <ProductCard key={p.id} id={p.id} name={p.name} slug={p.product_web_meta?.slug??p.id} tagline={p.product_web_meta?.tagline} imageUrl={p.image_url} category={p.category} sellingPrice={p.selling_price} vastuDirection={p.product_web_meta?.vastu_direction} b2bRate={b2bRates[p.id] ?? null} />
+                <ProductCard
+                  key={p.id}
+                  id={p.id}
+                  name={p.name}
+                  slug={p.product_web_meta?.slug??p.id}
+                  tagline={p.product_web_meta?.tagline ?? p.short_description}
+                  imageUrl={pickPrimaryImage(p.product_images, p.image_url)}
+                  category={p.category}
+                  sellingPrice={p.selling_price}
+                  vastuDirection={p.product_web_meta?.vastu_direction}
+                  b2bRate={b2bRates[p.id] ?? null}
+                />
               ))}
             </div>
           )}

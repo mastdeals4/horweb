@@ -27,10 +27,21 @@ import { ProductCard } from "@/components/shared/ProductCard";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 
+interface ProductImage {
+  id: string;
+  url: string;
+  alt_text: string | null;
+  sort_order: number;
+  is_primary: boolean;
+}
+
 interface ProductDetail {
   id: string;
   name: string;
   description: string | null;
+  short_description: string | null;
+  specs: Record<string, unknown> | null;
+  tags: string[] | null;
   selling_price: number | null;
   category: string | null;
   unit: string | null;
@@ -55,7 +66,44 @@ interface RelatedProduct {
   selling_price: number | null;
   category: string | null;
   image_url: string | null;
+  short_description: string | null;
   product_web_meta: { slug: string; tagline: string | null; vastu_direction: string[] | null } | null;
+  product_images: { url: string; is_primary: boolean; sort_order: number }[] | null;
+}
+
+function pickPrimaryImage(
+  images: { url: string; is_primary: boolean; sort_order: number }[] | null | undefined,
+  fallback: string | null,
+): string | null {
+  if (!images || images.length === 0) return fallback;
+  const sorted = [...images].sort((a, b) => {
+    if (a.is_primary !== b.is_primary) return a.is_primary ? -1 : 1;
+    return (a.sort_order ?? 0) - (b.sort_order ?? 0);
+  });
+  return sorted[0]?.url ?? fallback;
+}
+
+// Sort gallery images: is_primary first, then by sort_order ASC.
+function sortGalleryImages(images: ProductImage[]): ProductImage[] {
+  return [...images].sort((a, b) => {
+    if (a.is_primary !== b.is_primary) return a.is_primary ? -1 : 1;
+    return (a.sort_order ?? 0) - (b.sort_order ?? 0);
+  });
+}
+
+// Render `specs` as a flat list of key/value pairs. Accepts shallow string /
+// number / boolean values; arrays are joined and nested objects are JSON-encoded.
+function formatSpecValue(v: unknown): string {
+  if (v === null || v === undefined) return "—";
+  if (Array.isArray(v)) return v.map((x) => formatSpecValue(x)).join(", ");
+  if (typeof v === "object") return JSON.stringify(v);
+  return String(v);
+}
+
+function humanizeSpecKey(k: string): string {
+  return k
+    .replace(/[_-]+/g, " ")
+    .replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
 export default function ProductDetailPage() {
@@ -66,6 +114,8 @@ export default function ProductDetailPage() {
   const { addItem, openCart } = useCart();
 
   const [product, setProduct] = useState<ProductDetail | null>(null);
+  const [gallery, setGallery] = useState<ProductImage[]>([]);
+  const [activeImageIdx, setActiveImageIdx] = useState(0);
   const [related, setRelated] = useState<RelatedProduct[]>([]);
   const [b2bRate, setB2bRate] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
@@ -79,39 +129,83 @@ export default function ProductDetailPage() {
     if (!slug) return;
     async function fetchProduct() {
       setLoading(true);
+      setGallery([]);
+      setActiveImageIdx(0);
 
+      // Use !inner so the join filters can apply to the embedded resource.
+      // This means a product whose `show_on_website` flips to false will
+      // immediately stop resolving by slug — visibility is enforced at the
+      // query level, not just by a post-fetch check.
       const { data, error } = await supabase
         .from("product_web_meta")
         .select(`
           id, slug, tagline, vastu_direction, vastu_benefit,
           placement_note, where_to_use, expected_results, is_published,
-          products(id, name, description, selling_price, category, unit, image_url, is_active)
+          products!inner(id, name, description, short_description, specs, tags,
+                         selling_price, category, unit, image_url, is_active, show_on_website)
         `)
         .eq("slug", slug!)
+        .eq("products.is_active", true)
+        .eq("products.show_on_website", true)
         .maybeSingle();
+
+      // Helper: hydrate gallery images for a given product id.
+      async function hydrateGallery(productId: string, fallbackUrl: string | null) {
+        const { data: imgs } = await supabase
+          .from("product_images")
+          .select("id, url, alt_text, sort_order, is_primary")
+          .eq("product_id", productId)
+          .order("sort_order", { ascending: true });
+        const rows = (imgs as ProductImage[] | null) ?? [];
+        const sorted = sortGalleryImages(rows);
+        if (sorted.length === 0 && fallbackUrl) {
+          // Synthesise a single-item gallery from the legacy image_url so the
+          // UI logic below doesn't need to special-case it.
+          setGallery([
+            {
+              id: "legacy",
+              url: fallbackUrl,
+              alt_text: null,
+              sort_order: 0,
+              is_primary: true,
+            },
+          ]);
+        } else {
+          setGallery(sorted);
+        }
+      }
 
       if (error || !data) {
         const { data: directProduct } = await supabase
           .from("products")
-          .select("id, name, description, selling_price, category, unit, image_url, is_active")
+          .select(`id, name, description, short_description, specs, tags,
+                   selling_price, category, unit, image_url, is_active, show_on_website`)
           .eq("id", slug!)
           .eq("is_active", true)
+          .eq("show_on_website", true)
           .maybeSingle();
 
         if (directProduct) {
           const pd = directProduct as {
             id: string; name: string; description: string | null;
+            short_description: string | null;
+            specs: Record<string, unknown> | null;
+            tags: string[] | null;
             selling_price: number | null; category: string | null;
             unit: string | null; image_url: string | null; is_active: boolean;
           };
           setProduct({ ...pd, product_web_meta: null });
+          await hydrateGallery(pd.id, pd.image_url);
 
           if (pd.category) {
             const { data: relData } = await supabase
               .from("products")
-              .select("id, name, selling_price, category, image_url, product_web_meta(slug, tagline, vastu_direction)")
+              .select(`id, name, selling_price, category, image_url, short_description,
+                       product_web_meta(slug, tagline, vastu_direction),
+                       product_images(url, is_primary, sort_order)`)
               .eq("category", pd.category)
               .eq("is_active", true)
+              .eq("show_on_website", true)
               .neq("id", pd.id)
               .limit(4);
             setRelated((relData as unknown as RelatedProduct[]) ?? []);
@@ -128,10 +222,23 @@ export default function ProductDetailPage() {
         expected_results: string | null; is_published: boolean;
         products: {
           id: string; name: string; description: string | null;
+          short_description: string | null;
+          specs: Record<string, unknown> | null;
+          tags: string[] | null;
           selling_price: number | null; category: string | null;
           unit: string | null; image_url: string | null; is_active: boolean;
+          show_on_website: boolean;
         };
       };
+
+      // Honor the per-product publish toggle even when product_web_meta exists.
+      // RLS also enforces this on the products table, but checking explicitly
+      // keeps the "Product Not Found" view consistent with the listing pages.
+      if (!raw.products?.show_on_website) {
+        setProduct(null);
+        setLoading(false);
+        return;
+      }
 
       setProduct({
         ...raw.products,
@@ -143,12 +250,17 @@ export default function ProductDetailPage() {
         },
       });
 
+      await hydrateGallery(raw.products.id, raw.products.image_url);
+
       if (raw.products.category) {
         const { data: relData } = await supabase
           .from("products")
-          .select(`id, name, selling_price, category, image_url, product_web_meta(slug, tagline, vastu_direction)`)
+          .select(`id, name, selling_price, category, image_url, short_description,
+                   product_web_meta(slug, tagline, vastu_direction),
+                   product_images(url, is_primary, sort_order)`)
           .eq("category", raw.products.category)
           .eq("is_active", true)
+          .eq("show_on_website", true)
           .neq("id", raw.products.id)
           .limit(4);
         setRelated((relData as unknown as RelatedProduct[]) ?? []);
@@ -216,6 +328,9 @@ export default function ProductDetailPage() {
   const displayPrice = isB2B ? b2bRate : product.selling_price;
   const hasPrice = displayPrice != null && displayPrice > 0;
   const whatsappProductText = `Hi! I'm interested in "${product.name}". Can you tell me more?`;
+  // Prefer the gallery's primary image (already sorted) over the legacy
+  // products.image_url so cart entries match what the customer actually saw.
+  const cartImageUrl = gallery[0]?.url ?? product.image_url;
 
   return (
     <Layout>
@@ -257,10 +372,10 @@ export default function ProductDetailPage() {
                   onMouseEnter={() => setZoomActive(true)}
                   onMouseLeave={() => setZoomActive(false)}
                 >
-                  {product.image_url ? (
+                  {gallery.length > 0 ? (
                     <img
-                      src={product.image_url}
-                      alt={product.name}
+                      src={gallery[activeImageIdx]?.url ?? gallery[0].url}
+                      alt={gallery[activeImageIdx]?.alt_text ?? product.name}
                       className={`w-full h-full object-cover transition-transform duration-500 ${zoomActive ? "scale-110" : "scale-100"}`}
                       data-testid="img-product"
                     />
@@ -295,23 +410,31 @@ export default function ProductDetailPage() {
                 </div>
               </div>
 
-              {/* Thumbnail row (placeholder — single image for now, but framed elegantly) */}
-              <div className="flex gap-2">
-                {[0, 1, 2, 3].map((i) => (
-                  <div
-                    key={i}
-                    className={`flex-1 aspect-square bg-white rounded-xl border-2 overflow-hidden ${i === 0 ? "border-heer-terra" : "border-heer-sand opacity-50"}`}
-                  >
-                    {i === 0 && product.image_url ? (
-                      <img src={product.image_url} alt="" className="w-full h-full object-cover" />
-                    ) : (
-                      <div className="w-full h-full bg-heer-stone/60 flex items-center justify-center">
-                        <Package className="w-5 h-5 text-heer-sand" />
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
+              {/* Thumbnail row — only render when there are 2+ real images. */}
+              {gallery.length > 1 && (
+                <div className="flex gap-2 overflow-x-auto pb-1" data-testid="row-thumbnails">
+                  {gallery.map((img, i) => (
+                    <button
+                      key={img.id}
+                      type="button"
+                      onClick={() => setActiveImageIdx(i)}
+                      className={`shrink-0 w-20 sm:w-[22%] aspect-square bg-white rounded-xl border-2 overflow-hidden transition-all ${
+                        i === activeImageIdx
+                          ? "border-heer-terra"
+                          : "border-heer-sand opacity-60 hover:opacity-100"
+                      }`}
+                      aria-label={`View image ${i + 1}`}
+                      data-testid={`thumbnail-${i}`}
+                    >
+                      <img
+                        src={img.url}
+                        alt={img.alt_text ?? `${product.name} image ${i + 1}`}
+                        className="w-full h-full object-cover"
+                      />
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* ── RIGHT: Product info ─────────────────────────────────── */}
@@ -337,10 +460,25 @@ export default function ProductDetailPage() {
                   {product.name}
                 </h1>
 
-                {meta?.tagline && (
+                {(meta?.tagline || product.short_description) && (
                   <p className="font-body text-heer-muted text-sm mt-2 leading-relaxed italic" data-testid="text-product-tagline">
-                    "{meta.tagline}"
+                    "{meta?.tagline ?? product.short_description}"
                   </p>
+                )}
+
+                {/* Tags — muted chips that surface ERP-side keywords. */}
+                {product.tags && product.tags.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 mt-3" data-testid="row-tags">
+                    {product.tags.map((tag) => (
+                      <span
+                        key={tag}
+                        className="inline-flex items-center bg-heer-stone/60 text-heer-muted border border-heer-sand rounded-full px-2 py-0.5 text-[10px] font-accent uppercase tracking-wider"
+                        data-testid={`tag-${tag}`}
+                      >
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
                 )}
 
                 {/* Rating placeholder */}
@@ -396,7 +534,7 @@ export default function ProductDetailPage() {
                         addItem({
                           productId: product.id,
                           name: product.name,
-                          imageUrl: product.image_url,
+                          imageUrl: cartImageUrl,
                           unit: product.unit,
                           unitPrice: displayPrice!,
                           slug: meta?.slug ?? product.id,
@@ -416,7 +554,7 @@ export default function ProductDetailPage() {
                         addItem({
                           productId: product.id,
                           name: product.name,
-                          imageUrl: product.image_url,
+                          imageUrl: cartImageUrl,
                           unit: product.unit,
                           unitPrice: displayPrice!,
                           slug: meta?.slug ?? product.id,
@@ -524,6 +662,41 @@ export default function ProductDetailPage() {
             </div>
           )}
 
+          {/* Specifications block — rendered as a key/value table when the
+              ERP populates `specs` (a free-form JSONB object on products). */}
+          {product.specs &&
+            typeof product.specs === "object" &&
+            !Array.isArray(product.specs) &&
+            Object.keys(product.specs).length > 0 && (
+              <div
+                className="bg-white border border-heer-sand rounded-2xl p-6 md:p-8 mb-10"
+                data-testid="block-specs"
+              >
+                <div className="flex items-center gap-2 mb-4">
+                  <Package className="w-4 h-4 text-heer-terra" />
+                  <h3 className="font-heading text-lg text-heer-text font-semibold">
+                    Specifications
+                  </h3>
+                </div>
+                <dl className="grid sm:grid-cols-2 gap-x-8 gap-y-3">
+                  {Object.entries(product.specs).map(([k, v]) => (
+                    <div
+                      key={k}
+                      className="flex justify-between items-baseline gap-3 border-b border-heer-sand/60 pb-2"
+                      data-testid={`spec-${k}`}
+                    >
+                      <dt className="font-accent text-[11px] uppercase tracking-wider text-heer-muted">
+                        {humanizeSpecKey(k)}
+                      </dt>
+                      <dd className="font-body text-sm text-heer-text/85 text-right">
+                        {formatSpecValue(v)}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            )}
+
           {/* Why HEER strip */}
           <div className="bg-heer-text rounded-2xl p-6 md:p-8 mb-10 text-white">
             <div className="grid md:grid-cols-4 gap-5">
@@ -564,8 +737,8 @@ export default function ProductDetailPage() {
                     id={p.id}
                     name={p.name}
                     slug={p.product_web_meta?.slug ?? p.id}
-                    tagline={p.product_web_meta?.tagline}
-                    imageUrl={p.image_url}
+                    tagline={p.product_web_meta?.tagline ?? p.short_description}
+                    imageUrl={pickPrimaryImage(p.product_images, p.image_url)}
                     category={p.category}
                     sellingPrice={p.selling_price}
                     vastuDirection={p.product_web_meta?.vastu_direction}

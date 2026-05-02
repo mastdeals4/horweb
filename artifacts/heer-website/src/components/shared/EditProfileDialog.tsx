@@ -67,9 +67,16 @@ export function EditProfileDialog({ open, onOpenChange }: EditProfileDialogProps
       rawError = res.error;
     } else {
       // No customer row yet — try to create one for this signed-in email.
+      // Always normalise the email to lowercase so the AuthContext's `ilike`
+      // lookup matches deterministically.
       const res = await supabase
         .from("customers")
-        .insert({ ...payload, email: user.email, category: "B2C", is_active: true });
+        .insert({
+          ...payload,
+          email: user.email.trim().toLowerCase(),
+          category: "B2C",
+          is_active: true,
+        });
       rawError = res.error;
     }
 

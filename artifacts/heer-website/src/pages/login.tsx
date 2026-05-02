@@ -53,11 +53,20 @@ export default function LoginPage() {
       return;
     }
     setRegLoading(true);
-    const { data, error } = await supabase.auth.signUp({
-      email: regEmail,
+    // signup_source: 'website' is REQUIRED — the ERP auth trigger uses it to
+    // create a B2C customers row instead of accidentally provisioning ERP
+    // staff access. The trigger creates the customers row, so we no longer
+    // upsert from the client.
+    const { error } = await supabase.auth.signUp({
+      email: regEmail.trim().toLowerCase(),
       password: regPassword,
       options: {
-        data: { name: regName, phone: regPhone, city: regCity },
+        data: {
+          name: regName,
+          phone: regPhone,
+          city: regCity,
+          signup_source: "website",
+        },
       },
     });
 
@@ -65,24 +74,6 @@ export default function LoginPage() {
       setRegError(error.message);
       setRegLoading(false);
       return;
-    }
-
-    if (data.user) {
-      // Try to upsert a customers row for the website signup. Backend may also
-      // do this via an auth trigger — if it does, this becomes a no-op.
-      // If RLS blocks it, the auth.users metadata still has the data so admin
-      // can create the customer record manually.
-      await supabase.from("customers").upsert(
-        {
-          email: regEmail,
-          name: regName,
-          phone: regPhone,
-          city: regCity || null,
-          category: "B2C",
-          is_active: true,
-        },
-        { onConflict: "email" },
-      );
     }
 
     setRegSuccess(true);

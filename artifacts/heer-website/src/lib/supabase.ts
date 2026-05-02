@@ -31,6 +31,10 @@ export type Database = {
           stock_quantity: number | null;
           low_stock_alert: number | null;
           description: string | null;
+          short_description: string | null;
+          specs: Record<string, unknown> | null;
+          tags: string[] | null;
+          show_on_website: boolean;
           image_url: string | null;
           product_type: string | null;
           gemstone_details: Record<string, unknown> | null;
@@ -43,6 +47,20 @@ export type Database = {
           company_id: string | null;
           created_at: string;
           updated_at: string;
+        };
+      };
+      // Multi-image gallery for products. The website joins this on every
+      // product query and prefers `is_primary` for card thumbnails. Falls back
+      // to products.image_url when no rows exist for a product yet.
+      product_images: {
+        Row: {
+          id: string;
+          product_id: string;
+          url: string;
+          alt_text: string | null;
+          sort_order: number;
+          is_primary: boolean;
+          created_at: string;
         };
       };
       product_variants: {
@@ -139,7 +157,7 @@ export type Database = {
           product_id: string | null;
           product_name: string | null;
           message: string | null;
-          status: "new" | "contacted" | "closed";
+          status: "new" | "read" | "replied" | "closed";
           source: string;
           created_at: string;
         };

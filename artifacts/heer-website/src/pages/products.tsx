@@ -18,12 +18,26 @@ interface Product {
   selling_price: number | null;
   category: string | null;
   image_url: string | null;
+  short_description: string | null;
   product_web_meta: {
     slug: string;
     tagline: string | null;
     vastu_direction: string[] | null;
     vastu_benefit: string[] | null;
   } | null;
+  product_images: { url: string; is_primary: boolean; sort_order: number }[] | null;
+}
+
+function pickPrimaryImage(
+  images: { url: string; is_primary: boolean; sort_order: number }[] | null | undefined,
+  fallback: string | null,
+): string | null {
+  if (!images || images.length === 0) return fallback;
+  const sorted = [...images].sort((a, b) => {
+    if (a.is_primary !== b.is_primary) return a.is_primary ? -1 : 1;
+    return (a.sort_order ?? 0) - (b.sort_order ?? 0);
+  });
+  return sorted[0]?.url ?? fallback;
 }
 
 const CATEGORIES = ["Vastu Items", "Astro Products", "Healing Items"];
@@ -98,8 +112,11 @@ export default function ProductsPage() {
       setLoading(true);
       let query = supabase
         .from("products")
-        .select(`id, name, selling_price, category, image_url, product_web_meta(slug, tagline, vastu_direction, vastu_benefit)`)
-        .eq("is_active", true);
+        .select(`id, name, selling_price, category, image_url, short_description,
+                 product_web_meta(slug, tagline, vastu_direction, vastu_benefit),
+                 product_images(url, is_primary, sort_order)`)
+        .eq("is_active", true)
+        .eq("show_on_website", true);
 
       if (selectedCategories.length > 0) {
         query = query.in("category", selectedCategories);
@@ -376,8 +393,8 @@ export default function ProductsPage() {
                       id={p.id}
                       name={p.name}
                       slug={p.product_web_meta?.slug ?? p.id}
-                      tagline={p.product_web_meta?.tagline}
-                      imageUrl={p.image_url}
+                      tagline={p.product_web_meta?.tagline ?? p.short_description}
+                      imageUrl={pickPrimaryImage(p.product_images, p.image_url)}
                       category={p.category}
                       sellingPrice={p.selling_price}
                       vastuDirection={p.product_web_meta?.vastu_direction}

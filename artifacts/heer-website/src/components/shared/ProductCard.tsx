@@ -105,6 +105,18 @@ export function ProductCard({
             </h3>
           </Link>
 
+          {/* Subtitle — `tagline` from product_web_meta, or short_description
+              fallback (parents pass `tagline ?? short_description`). Kept to
+              one line so the card height stays uniform across the grid. */}
+          {tagline && tagline.trim().length > 0 && (
+            <p
+              className="font-body text-[11px] text-heer-muted leading-snug line-clamp-1 italic"
+              data-testid={`text-product-tagline-${id}`}
+            >
+              {tagline}
+            </p>
+          )}
+
           {/* Price — only when Shopping Mode is ON */}
           {isShoppingMode && hasPrice && (
             <p className="font-heading text-heer-terra text-base font-semibold" data-testid={`text-price-${id}`}>

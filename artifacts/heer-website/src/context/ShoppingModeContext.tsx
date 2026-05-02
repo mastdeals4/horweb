@@ -3,27 +3,36 @@ import { supabase } from "@/lib/supabase";
 
 interface ShoppingModeContextValue {
   isShoppingMode: boolean;
+  websiteOpen: boolean;
   loading: boolean;
 }
 
 const ShoppingModeContext = createContext<ShoppingModeContextValue>({
   isShoppingMode: false,
+  websiteOpen: true,
   loading: true,
 });
 
-let cachedValue: boolean | null = null;
+interface CachedSettings {
+  isShoppingMode: boolean;
+  websiteOpen: boolean;
+}
+
+let cachedValue: CachedSettings | null = null;
 let cacheTimestamp = 0;
 const CACHE_TTL_MS = 60_000;
 
 export function ShoppingModeProvider({ children }: { children: ReactNode }) {
   const [isShoppingMode, setIsShoppingMode] = useState(false);
+  const [websiteOpen, setWebsiteOpen] = useState(true);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    async function fetchShoppingMode() {
+    async function fetchSettings() {
       const now = Date.now();
       if (cachedValue !== null && now - cacheTimestamp < CACHE_TTL_MS) {
-        setIsShoppingMode(cachedValue);
+        setIsShoppingMode(cachedValue.isShoppingMode);
+        setWebsiteOpen(cachedValue.websiteOpen);
         setLoading(false);
         return;
       }
@@ -32,36 +41,50 @@ export function ShoppingModeProvider({ children }: { children: ReactNode }) {
         const { data, error } = await supabase
           .from("settings")
           .select("key, value")
-          .eq("key", "shopping_mode")
-          .maybeSingle() as { data: { key: string; value: string } | null; error: unknown };
+          .in("key", ["shopping_mode", "website_open"]) as {
+            data: { key: string; value: string }[] | null;
+            error: unknown;
+          };
 
         if (error) {
-          console.warn("Could not fetch shopping_mode setting:", (error as { message?: string })?.message);
+          console.warn("Could not fetch site settings:", (error as { message?: string })?.message);
           setIsShoppingMode(false);
+          setWebsiteOpen(true);
         } else {
-          const val = data?.value === "on";
-          cachedValue = val;
+          const rows = data ?? [];
+          const shopping = rows.find((r) => r.key === "shopping_mode")?.value === "on";
+          // Default to OPEN unless the row explicitly says 'off' — a missing
+          // row should never accidentally take the site offline.
+          const openRow = rows.find((r) => r.key === "website_open");
+          const open = openRow ? openRow.value !== "off" : true;
+          cachedValue = { isShoppingMode: shopping, websiteOpen: open };
           cacheTimestamp = now;
-          setIsShoppingMode(val);
+          setIsShoppingMode(shopping);
+          setWebsiteOpen(open);
         }
       } catch (err) {
-        console.warn("Shopping mode fetch failed:", err);
+        console.warn("Site settings fetch failed:", err);
         setIsShoppingMode(false);
+        setWebsiteOpen(true);
       } finally {
         setLoading(false);
       }
     }
 
-    fetchShoppingMode();
+    fetchSettings();
   }, []);
 
   return (
-    <ShoppingModeContext.Provider value={{ isShoppingMode, loading }}>
+    <ShoppingModeContext.Provider value={{ isShoppingMode, websiteOpen, loading }}>
       {children}
     </ShoppingModeContext.Provider>
   );
 }
 
 export function useShoppingMode() {
+  return useContext(ShoppingModeContext);
+}
+
+export function useSiteStatus() {
   return useContext(ShoppingModeContext);
 }

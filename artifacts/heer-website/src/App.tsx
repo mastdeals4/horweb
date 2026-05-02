@@ -3,12 +3,14 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { ShoppingModeProvider } from "@/context/ShoppingModeContext";
+import { ShoppingModeProvider, useSiteStatus } from "@/context/ShoppingModeContext";
 import { AuthProvider } from "@/context/AuthContext";
 import { CartProvider } from "@/context/CartContext";
 import { CartDrawer } from "@/components/shared/CartDrawer";
 
 const queryClient = new QueryClient();
+
+const MaintenancePage = lazy(() => import("@/pages/maintenance"));
 
 const HomePage = lazy(() => import("@/pages/home"));
 const ProductsPage = lazy(() => import("@/pages/products"));
@@ -57,6 +59,29 @@ function AppRoutes() {
   );
 }
 
+function SiteShell() {
+  const { websiteOpen, loading } = useSiteStatus();
+
+  // While the maintenance flag is loading we render the page loader rather
+  // than briefly flashing the real site or the maintenance page.
+  if (loading) return <PageLoader />;
+
+  if (!websiteOpen) {
+    return (
+      <Suspense fallback={<PageLoader />}>
+        <MaintenancePage />
+      </Suspense>
+    );
+  }
+
+  return (
+    <CartProvider>
+      <AppRoutes />
+      <CartDrawer />
+    </CartProvider>
+  );
+}
+
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
@@ -64,11 +89,8 @@ function App() {
         <BrowserRouter basename={import.meta.env.BASE_URL}>
           <AuthProvider>
             <ShoppingModeProvider>
-              <CartProvider>
-                <AppRoutes />
-                <CartDrawer />
-                <Toaster />
-              </CartProvider>
+              <SiteShell />
+              <Toaster />
             </ShoppingModeProvider>
           </AuthProvider>
         </BrowserRouter>
