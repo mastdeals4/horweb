@@ -92,22 +92,26 @@ function MandalaRing({ className }: { className?: string }) {
   );
 }
 
-const SHOP_CATEGORIES = [
-  { name: "Vastu Items", desc: "Energy-balancing remedies for every direction", slug: "Vastu+Items", symbol: "◈", count: "77+" },
-  { name: "Astro Products", desc: "Planetary remedies & sacred tools", slug: "Astro+Products", symbol: "✦", count: "10+" },
-  { name: "Healing Items", desc: "Crystals, malas & healing energy tools", slug: "Healing+Items", symbol: "◎", count: "3+" },
+// 8 cardinal/intercardinal directions with their Vastu meaning. Used as the
+// primary "Shop by …" entry point on the homepage (replacing the old
+// hardcoded category collection).
+const DIRECTIONS = [
+  { dir: "North",       desc: "Wealth & Career",            ruler: "Kuber",     element: "Water" },
+  { dir: "North-East",  desc: "Wisdom & Spirituality",      ruler: "Ishanya",   element: "Water+" },
+  { dir: "East",        desc: "Health & Family",            ruler: "Indra",     element: "Air" },
+  { dir: "South-East",  desc: "Fire & Prosperity",          ruler: "Agni",      element: "Fire" },
+  { dir: "South",       desc: "Fame & Reputation",          ruler: "Yama",      element: "Earth" },
+  { dir: "South-West",  desc: "Stability & Relationships",  ruler: "Niruti",    element: "Earth+" },
+  { dir: "West",        desc: "Creativity & Children",      ruler: "Varuna",    element: "Water" },
+  { dir: "North-West",  desc: "Travel & Helpful People",    ruler: "Vayu",      element: "Air" },
 ];
 
-const DIRECTIONS = [
-  { dir: "North", desc: "Wealth & Career", color: "bg-sky-50 border-sky-200" },
-  { dir: "North-East", desc: "Wisdom & Spirituality", color: "bg-emerald-50 border-emerald-200" },
-  { dir: "East", desc: "Health & Family", color: "bg-amber-50 border-amber-200" },
-  { dir: "South-East", desc: "Fire & Prosperity", color: "bg-orange-50 border-orange-200" },
-  { dir: "South", desc: "Fame & Reputation", color: "bg-red-50 border-red-200" },
-  { dir: "South-West", desc: "Stability & Relationships", color: "bg-yellow-50 border-yellow-200" },
-  { dir: "West", desc: "Creativity & Children", color: "bg-purple-50 border-purple-200" },
-  { dir: "North-West", desc: "Travel & Helpful People", color: "bg-teal-50 border-teal-200" },
-];
+// Two-letter abbreviation used on the direction tiles' compass badge.
+function dirAbbr(d: string): string {
+  if (!d.includes("-")) return d.charAt(0);
+  const [a, b] = d.split("-");
+  return a.charAt(0) + b.charAt(0);
+}
 
 const TRUST_ITEMS = [
   { icon: <Shield className="w-4 h-4" />, label: "100% Authentic" },
@@ -145,9 +149,14 @@ export default function HomePage() {
       .then(({ data }) => {
         const rows = (data as unknown as FeaturedProduct[]) ?? [];
         // Show products that have *any* image (gallery or legacy image_url).
-        // Cap at 8 cards for the rail.
+        // Sort so in-stock items always appear before out-of-stock — the
+        // "Featured" rail should never lead with something the user can't buy.
+        // Treat null stock as in-stock (made-to-order parents); 0 is OOS.
+        const inStock = (p: FeaturedProduct) =>
+          p.stock_quantity === null || p.stock_quantity > 0;
         const visible = rows
           .filter((p) => (p.product_images && p.product_images.length > 0) || p.image_url)
+          .sort((a, b) => Number(inStock(b)) - Number(inStock(a)))
           .slice(0, 8);
         setProducts(visible);
         setLoading(false);
@@ -299,40 +308,51 @@ export default function HomePage() {
         </div>
       </div>
 
-      {/* ══ SHOP BY CATEGORY ═════════════════════════════════════════════════ */}
-      <section className="py-16 bg-heer-cream">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      {/* ══ SHOP BY VASTU DIRECTION ══════════════════════════════════════════
+          Replaced the legacy "Our Collections" rail with the directional
+          entry point — every Vastu remedy maps to a direction, so this is
+          the most useful first cut for a new visitor. Cards are richer
+          (compass badge + ruling deity + element) so the section earns the
+          prime above-the-fold real estate. */}
+      <section className="py-16 bg-heer-cream relative overflow-hidden">
+        <div className="absolute right-0 top-1/2 -translate-y-1/2 w-[420px] h-[420px] pointer-events-none opacity-20">
+          <CompassRose className="w-full h-full" />
+        </div>
+        <div className="absolute -left-20 -bottom-16 w-64 h-64 pointer-events-none opacity-25">
+          <MandalaRing className="w-full h-full" />
+        </div>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
           <div className="text-center mb-10">
             <div className="inline-flex items-center gap-3 mb-2">
               <span className="w-8 h-px bg-heer-gold/60" />
-              <span className="font-accent text-[10px] uppercase tracking-[0.22em] text-heer-gold">Browse by Type</span>
+              <span className="font-accent text-[10px] uppercase tracking-[0.22em] text-heer-gold">Browse by Direction</span>
               <span className="w-8 h-px bg-heer-gold/60" />
             </div>
-            <h2 className="font-heading text-3xl text-heer-text">Our Collections</h2>
+            <h2 className="font-heading text-3xl text-heer-text">Shop by Vastu Direction</h2>
+            <p className="font-body text-heer-muted text-sm mt-2 max-w-md mx-auto">
+              Every direction governs a different aspect of life. Find the remedy that balances yours.
+            </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            {SHOP_CATEGORIES.map((cat) => (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5" data-testid="grid-directions">
+            {DIRECTIONS.map((d) => (
               <Link
-                key={cat.slug}
-                to={`/products?category=${cat.slug}`}
-                data-testid={`card-category-${cat.slug}`}
-                className="group relative bg-white rounded-2xl border border-heer-sand overflow-hidden hover:border-heer-terra/40 hover:shadow-[0_8px_32px_rgba(192,92,50,0.10)] transition-all duration-300"
+                key={d.dir}
+                to={`/products?direction=${encodeURIComponent(d.dir)}`}
+                data-testid={`card-direction-${d.dir}`}
+                className="group relative bg-white border border-heer-sand rounded-2xl px-4 py-5 text-center hover:border-heer-terra/40 hover:shadow-[0_10px_28px_rgba(192,92,50,0.10)] transition-all duration-200 overflow-hidden"
               >
-                {/* Top image band */}
-                <div className="h-32 bg-gradient-to-br from-heer-stone to-heer-cream-alt relative overflow-hidden flex items-center justify-center">
-                  <MandalaRing className="w-28 h-28 opacity-30 group-hover:opacity-50 transition-opacity" />
-                  <span className="absolute top-3 right-3 font-accent text-[10px] text-heer-muted bg-white/80 rounded-full px-2 py-0.5">{cat.count}</span>
-                </div>
-                <div className="p-5">
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="text-heer-terra text-lg leading-none">{cat.symbol}</span>
-                    <h3 className="font-heading text-heer-text text-base font-semibold group-hover:text-heer-terra transition-colors">{cat.name}</h3>
+                {/* Subtle terra glow that brightens on hover */}
+                <div className="absolute inset-0 bg-gradient-to-br from-heer-terra/0 via-transparent to-heer-terra/0 group-hover:from-heer-terra/5 group-hover:to-heer-gold/5 transition-all duration-300 pointer-events-none" />
+                <div className="relative">
+                  <div className="w-11 h-11 rounded-full border border-heer-terra/25 bg-heer-cream flex items-center justify-center mx-auto mb-2.5 group-hover:bg-heer-terra group-hover:border-heer-terra group-hover:text-white transition-colors">
+                    <span className="font-heading text-heer-terra text-[13px] font-semibold group-hover:text-white transition-colors">{dirAbbr(d.dir)}</span>
                   </div>
-                  <p className="font-body text-heer-muted text-sm leading-relaxed">{cat.desc}</p>
-                  <div className="flex items-center gap-1 mt-3 text-heer-terra font-accent text-xs font-medium">
-                    Shop now <ArrowRight className="w-3 h-3 group-hover:translate-x-1 transition-transform" />
-                  </div>
+                  <p className="font-heading text-heer-text text-sm font-semibold group-hover:text-heer-terra transition-colors leading-tight">{d.dir}</p>
+                  <p className="font-body text-heer-muted text-[11px] mt-0.5 leading-snug">{d.desc}</p>
+                  <p className="font-accent text-[9px] uppercase tracking-wider text-heer-gold/80 mt-2">
+                    {d.ruler} · {d.element}
+                  </p>
                 </div>
               </Link>
             ))}
@@ -470,35 +490,6 @@ export default function HomePage() {
           </div>
         </section>
       )}
-
-      {/* ══ VASTU DIRECTIONS ═════════════════════════════════════════════════ */}
-      <section className="py-16 bg-heer-cream relative overflow-hidden">
-        <div className="absolute right-0 bottom-0 w-80 h-80 pointer-events-none opacity-30">
-          <CompassRose className="w-full h-full" />
-        </div>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
-          <div className="text-center mb-10">
-            <div className="inline-flex items-center gap-3 mb-2">
-              <span className="w-8 h-px bg-heer-gold/60" />
-              <span className="font-accent text-[10px] uppercase tracking-[0.22em] text-heer-gold">By Direction</span>
-              <span className="w-8 h-px bg-heer-gold/60" />
-            </div>
-            <h2 className="font-heading text-3xl text-heer-text">Shop by Vastu Direction</h2>
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3" data-testid="grid-directions">
-            {DIRECTIONS.map(d=>(
-              <Link key={d.dir} to={`/products?direction=${d.dir}`} data-testid={`card-direction-${d.dir}`}
-                className="group bg-white border border-heer-sand rounded-xl px-4 py-4 text-center hover:border-heer-terra/40 hover:shadow-md transition-all duration-200">
-                <div className="w-9 h-9 rounded-full border border-heer-terra/20 flex items-center justify-center mx-auto mb-2 group-hover:bg-heer-terra/8 transition-colors">
-                  <span className="font-heading text-heer-terra text-xs font-semibold">{d.dir.charAt(0)}{d.dir.includes("-")?d.dir.split("-")[1].charAt(0):""}</span>
-                </div>
-                <p className="font-heading text-heer-text text-xs font-semibold group-hover:text-heer-terra transition-colors leading-tight">{d.dir}</p>
-                <p className="font-body text-heer-muted text-[10px] mt-0.5 leading-tight">{d.desc}</p>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
 
       {/* ══ HOW IT WORKS ═════════════════════════════════════════════════════ */}
       <section className="py-16" style={{background:"#F5EDE0"}}>
