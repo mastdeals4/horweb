@@ -18,7 +18,8 @@ This document tracks every change to the **database**, **API server**, and the *
 | `inquiry_leads` | Product inquiries | Status: `new \| read \| replied \| closed`. |
 | `sales_orders`, `sales_order_items` | Orders | Created by `/api/razorpay/verify` after successful payment. Visible on customer's account page. |
 | `invoices`, `invoice_items` | Invoices | Visible on customer's account page (read-only). |
-| `dispatches` | Dispatch tracking | Currently empty — will be surfaced once populated. |
+| `delivery_challans` | Courier / dispatch record per invoice | Has `courier_company`, `tracking_number`, `dispatch_mode`, `status`, ship-to fields. Joined via `invoices.delivery_challan_id`. |
+| `dispatches` | Higher-level dispatch grouping | Currently empty; `delivery_challans.dispatch_id` FKs into it. The website does NOT depend on this table — it reads from `delivery_challans` directly. |
 | `settings` | Master switches | `shopping_mode` (on/off), `website_open` (on/off). |
 
 ### 1.2 NEW — Combo / Bundle Offers
