@@ -36,6 +36,11 @@ interface OrderDetail {
   discount_amount: number | null;
   total_amount: number;
   notes: string | null;
+  // Heavy-item flow: when both are set, the order is awaiting a manual
+  // courier quote and no payment was taken yet. Shown as a pill near
+  // the status and a notice in the totals block.
+  requires_shipping_quote: boolean | null;
+  shipping_quote_status: string | null;
   created_at: string;
 }
 
@@ -106,7 +111,7 @@ export default function OrderDetailPage() {
       setError(null);
       const { data: ord, error: ordErr } = await supabase
         .from("sales_orders")
-        .select("id, so_number, customer_id, customer_name, customer_phone, customer_address, customer_city, customer_state, customer_pincode, so_date, status, subtotal, tax_amount, courier_charges, discount_amount, total_amount, notes, created_at")
+        .select("id, so_number, customer_id, customer_name, customer_phone, customer_address, customer_city, customer_state, customer_pincode, so_date, status, subtotal, tax_amount, courier_charges, discount_amount, total_amount, notes, requires_shipping_quote, shipping_quote_status, created_at")
         .eq("id", id!)
         .eq("customer_id", profile!.id)
         .maybeSingle();
@@ -214,8 +219,27 @@ export default function OrderDetailPage() {
                 <h1 className="font-heading text-2xl text-heer-text" data-testid="text-order-number">{order.so_number}</h1>
                 <p className="font-body text-heer-muted text-sm mt-1">Placed on {formatDate(order.created_at)}</p>
               </div>
-              <StatusPill status={order.status} />
+              <div className="flex items-center gap-2 flex-wrap">
+                <StatusPill status={order.status} />
+                {order.requires_shipping_quote && order.shipping_quote_status === "pending" && (
+                  <span
+                    className="text-xs font-accent font-medium px-2.5 py-1 rounded-full bg-amber-100 text-amber-800"
+                    data-testid="pill-quote-pending"
+                  >
+                    Awaiting shipping quote
+                  </span>
+                )}
+              </div>
             </div>
+
+            {order.requires_shipping_quote && order.shipping_quote_status === "pending" && (
+              <div className="mt-4 bg-amber-50 border border-amber-200 rounded-lg px-4 py-3" data-testid="block-quote-pending-notice">
+                <p className="font-accent text-xs text-amber-900 font-semibold mb-1">Heavy parcel — shipping quote pending</p>
+                <p className="font-body text-xs text-amber-900/80 leading-snug">
+                  No payment has been taken yet. Our team will calculate courier charges for your destination and send you a final invoice. The total below does not include shipping.
+                </p>
+              </div>
+            )}
 
             {(order.customer_address || order.customer_city) && (
               <>
@@ -288,10 +312,19 @@ export default function OrderDetailPage() {
               <Row label="Subtotal" value={subtotal} />
               {discount > 0 && <Row label="Discount" value={-discount} />}
               {tax > 0 && <Row label="Tax" value={tax} />}
-              {courier > 0 && <Row label="Courier" value={courier} />}
+              {order.requires_shipping_quote && order.shipping_quote_status === "pending" ? (
+                <div className="flex items-center justify-between font-body text-sm">
+                  <span className="text-heer-muted">Courier</span>
+                  <span className="text-amber-700 font-medium">Pending quote</span>
+                </div>
+              ) : (
+                courier > 0 && <Row label="Courier" value={courier} />
+              )}
               <Separator className="my-1" />
               <div className="flex items-center justify-between font-heading text-base">
-                <span className="text-heer-text font-semibold">Total</span>
+                <span className="text-heer-text font-semibold">
+                  {order.requires_shipping_quote && order.shipping_quote_status === "pending" ? "Items Total" : "Total"}
+                </span>
                 <span className="text-heer-terra font-bold" data-testid="text-order-total">
                   ₹{order.total_amount.toLocaleString("en-IN")}
                 </span>

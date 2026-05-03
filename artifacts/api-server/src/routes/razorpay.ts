@@ -1,4 +1,5 @@
 import { Router, type IRouter, type Request, type Response, type NextFunction } from "express";
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import {
   getRazorpayClient,
@@ -538,6 +539,22 @@ router.post("/razorpay/order", requireSupabaseAuth, async (req, res) => {
     return;
   }
 
+  // Heavy-cart guard. The quote module returns shipping_amount=0 with
+  // requires_shipping_quote=true when the parcel is too heavy to ship at
+  // a flat slab rate. Letting that through Razorpay would charge the
+  // customer the subtotal only and silently skip the manual courier
+  // quote — server-side enforcement (don't trust the client to branch).
+  if (shippingQuote.requires_shipping_quote) {
+    res.status(400).json({
+      error: "heavy_requires_quote",
+      message:
+        "This cart exceeds the standard parcel size. Please use the Request Shipping Quote flow instead.",
+      weight_grams: shippingQuote.weight_grams,
+      heavy_item_threshold_grams: shippingQuote.heavy_item_threshold_grams,
+    });
+    return;
+  }
+
   const totalInr = Math.round((subtotalInr + shippingQuote.shipping_amount) * 100) / 100;
   const amountPaise = Math.round(totalInr * 100);
 
@@ -681,6 +698,24 @@ router.post("/razorpay/verify", requireSupabaseAuth, async (req, res) => {
     });
     return;
   }
+  // Same heavy-cart guard as /razorpay/order. If the recompute now
+  // classifies the cart as heavy (e.g. the threshold setting changed
+  // between order-creation and verify), refuse so we don't silently
+  // ship a heavy parcel for the subtotal-only price the customer paid.
+  if (verifyShipping.requires_shipping_quote) {
+    req.log.warn(
+      { razorpay_payment_id, weight: verifyShipping.weight_grams },
+      "Heavy cart reached /razorpay/verify — refusing to record as paid order",
+    );
+    res.status(400).json({
+      error: "heavy_requires_quote",
+      message:
+        "This cart now exceeds the standard parcel size. Please contact support — your payment will be refunded if it was captured.",
+      razorpay_payment_id,
+    });
+    return;
+  }
+
   const shippingAmount = verifyShipping.shipping_amount;
   const shippingWeight = verifyShipping.weight_grams;
   const expectedTotal = Math.round((subtotal + shippingAmount) * 100) / 100;
@@ -883,6 +918,273 @@ router.post("/razorpay/verify", requireSupabaseAuth, async (req, res) => {
     sales_order_id: salesOrderId,
     so_number: finalSoNumber,
     razorpay_payment_id,
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────
+// Heavy-item shipping quote flow
+// ─────────────────────────────────────────────────────────────────────────
+//
+// When the cart's parcel weight exceeds settings.heavy_item_threshold_grams,
+// the website routes the customer through this endpoint INSTEAD of
+// /razorpay/order + /razorpay/verify. No Razorpay charge happens — we just
+// persist a sales_order with status='confirmed', courier_charges=0,
+// requires_shipping_quote=true, shipping_quote_status='pending'. The ERP
+// operator then quotes shipping out-of-band, updates courier_charges, and
+// invoices the customer separately.
+//
+// The endpoint re-prices the cart and re-checks the heavy condition so a
+// caller can't bypass payment by spoofing the heavy flag client-side.
+
+const QuoteRequestSchema = z.object({
+  customer: CustomerSchema,
+  ship_to: ShipToSchema.nullable().optional(),
+  items: z.array(CartItemSchema).min(1).max(50),
+});
+
+router.post("/checkout/quote-request", requireSupabaseAuth, async (req, res) => {
+  const authedReq = req as AuthenticatedReq;
+
+  const parsed = QuoteRequestSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "invalid_request", details: parsed.error.flatten() });
+    return;
+  }
+
+  try {
+    if (!(await isShoppingModeOn())) {
+      res.status(403).json({
+        error: "shopping_mode_off",
+        message: "Direct checkout is currently disabled. Please send an inquiry instead.",
+      });
+      return;
+    }
+  } catch (err) {
+    req.log.error({ err }, "shopping mode check failed");
+    res.status(500).json({ error: "shopping_mode_check_failed" });
+    return;
+  }
+
+  const { customer, ship_to, items } = parsed.data;
+
+  let priced: PricedItem[];
+  let bundleNames: string[];
+  try {
+    ({ priced, bundleNames } = await priceCartLines(items, authedReq.authCustomer.id));
+  } catch (err) {
+    res.status(400).json({
+      error: "pricing_failed",
+      message: err instanceof Error ? err.message : "Could not price cart.",
+    });
+    return;
+  }
+
+  const subtotal = totalOf(priced);
+  if (subtotal <= 0) {
+    res.status(400).json({ error: "empty_amount" });
+    return;
+  }
+
+  // Re-verify the cart actually qualifies as heavy. If not, refuse —
+  // the customer should be using the regular Razorpay flow.
+  let quote;
+  try {
+    quote = await computeShippingQuote({
+      subtotal,
+      lines: shippingLinesFor(priced),
+    });
+  } catch (err) {
+    req.log.error({ err }, "Shipping quote failed on quote-request");
+    res.status(500).json({
+      error: "shipping_quote_failed",
+      message: err instanceof Error ? err.message : "Could not compute shipping.",
+    });
+    return;
+  }
+  if (!quote.requires_shipping_quote) {
+    res.status(400).json({
+      error: "not_heavy",
+      message:
+        "This cart doesn't require a manual shipping quote. Please use the standard checkout instead.",
+    });
+    return;
+  }
+
+  const sb = getSupabaseAdmin();
+  const customerId = authedReq.authCustomer.id;
+  const customerName =
+    customer.name?.trim() || authedReq.authCustomer.name || authedReq.authUser.email;
+  const customerEmail = authedReq.authUser.email;
+
+  // ── Idempotency ──────────────────────────────────────────────────
+  // No payment provider gives us a natural dedupe key here (no
+  // razorpay_payment_id), so we hash the customer + priced cart and
+  // dedupe within a 10-minute window. A double-click or browser retry
+  // returns the existing order instead of creating a second one.
+  const fingerprintInput = JSON.stringify({
+    c: customerId,
+    items: priced
+      .map((p) => [p.product_id, p.variant_id, p.bundle_id, p.quantity, p.unit_price])
+      .sort(),
+  });
+  const fingerprint = createHash("sha256").update(fingerprintInput).digest("hex").slice(0, 16);
+
+  const tenMinAgo = new Date(Date.now() - 10 * 60_000).toISOString();
+  const { data: dup } = await sb
+    .from("sales_orders")
+    .select("id, so_number")
+    .eq("customer_id", customerId)
+    .gte("created_at", tenMinAgo)
+    .ilike("notes", `%Quote-Fingerprint: ${fingerprint}%`)
+    .limit(1)
+    .maybeSingle();
+  if (dup && (dup as { id?: string }).id) {
+    const ex = dup as { id: string; so_number: string };
+    req.log.info(
+      { customerId, fingerprint, salesOrderId: ex.id },
+      "Idempotent quote-request hit — returning existing order",
+    );
+    res.json({
+      success: true,
+      sales_order_id: ex.id,
+      so_number: ex.so_number,
+      weight_grams: quote.weight_grams,
+      idempotent: true,
+    });
+    return;
+  }
+
+  const today = new Date();
+  const yyyymmdd = `${today.getUTCFullYear()}${String(today.getUTCMonth() + 1).padStart(2, "0")}${String(today.getUTCDate()).padStart(2, "0")}`;
+  const random = Math.random().toString(36).slice(2, 8).toUpperCase();
+  const soNumber = `WEB-${yyyymmdd}-${random}`;
+
+  const noteLines = [
+    `Source: heer_website`,
+    `Type: Heavy item — manual shipping quote pending`,
+    `Parcel weight: ${quote.weight_grams} g (threshold: ${quote.heavy_item_threshold_grams} g)`,
+    `Customer Email: ${customerEmail}`,
+    `Quote-Fingerprint: ${fingerprint}`,
+  ];
+  if (bundleNames.length > 0) {
+    noteLines.push(`Bundles: ${bundleNames.join(", ")}`);
+  }
+  const notes = noteLines.join("\n");
+
+  // Build the insert payload incrementally so we can drop columns the ERP
+  // schema may not have yet (same pattern as the verify route's
+  // shipping_weight_grams retry). The new heavy-quote columns
+  // (requires_shipping_quote, shipping_quote_status) plus
+  // shipping_weight_grams are all optional from the website's POV — if the
+  // ERP migration hasn't run yet we still want the order to land.
+  const baseInsert: Record<string, unknown> = {
+    so_number: soNumber,
+    customer_id: customerId,
+    customer_name: customerName,
+    customer_phone: customer.phone,
+    customer_address: customer.address ?? null,
+    customer_city: customer.city ?? null,
+    customer_state: customer.state ?? null,
+    customer_pincode: customer.pincode ?? null,
+    ship_to_name: ship_to?.name ?? null,
+    ship_to_phone: ship_to?.phone ?? null,
+    ship_to_address1: ship_to?.address ?? null,
+    ship_to_city: ship_to?.city ?? null,
+    ship_to_state: ship_to?.state ?? null,
+    ship_to_pin: ship_to?.pincode ?? null,
+    so_date: today.toISOString().slice(0, 10),
+    status: "confirmed",
+    subtotal,
+    tax_amount: 0,
+    courier_charges: 0,
+    discount_amount: 0,
+    total_amount: subtotal,
+    notes,
+    is_b2b: false,
+  };
+
+  const optionalCols: Record<string, unknown> = {
+    shipping_weight_grams: quote.weight_grams,
+    requires_shipping_quote: true,
+    shipping_quote_status: "pending",
+  };
+
+  async function tryInsert(extra: Record<string, unknown>) {
+    return await sb
+      .from("sales_orders")
+      .insert({ ...baseInsert, ...extra })
+      .select("id, so_number")
+      .single();
+  }
+
+  let { data: orderRow, error: orderErr } = await tryInsert(optionalCols);
+
+  // Iteratively peel off any column the schema doesn't recognise
+  // (Postgres 42703). Logs a warning so the operator knows to run the
+  // ERP migration that adds the missing column.
+  let attempt = optionalCols;
+  while (orderErr && /column.*does not exist|42703/i.test(orderErr.message)) {
+    const missing = Object.keys(attempt).find((k) =>
+      new RegExp(`column[^"]*"?${k}"?.*does not exist`, "i").test(orderErr!.message),
+    );
+    if (!missing) break;
+    req.log.warn(
+      { missing, customerId },
+      `sales_orders.${missing} missing — retrying insert without it. Run the ERP migration to add it.`,
+    );
+    const { [missing]: _drop, ...rest } = attempt;
+    void _drop;
+    attempt = rest;
+    const retry = await tryInsert(attempt);
+    orderRow = retry.data;
+    orderErr = retry.error;
+  }
+
+  if (orderErr || !orderRow) {
+    req.log.error(
+      { err: orderErr, customerId },
+      "sales_orders insert failed for heavy-item quote request",
+    );
+    res.status(500).json({
+      error: "order_create_failed",
+      message: "We couldn't save your quote request. Please try again or contact support.",
+    });
+    return;
+  }
+
+  const salesOrderId = (orderRow as { id: string; so_number: string }).id;
+  const finalSoNumber = (orderRow as { id: string; so_number: string }).so_number;
+
+  const itemRows = priced.map((item) => ({
+    sales_order_id: salesOrderId,
+    product_id: item.product_id,
+    product_name: item.product_name,
+    unit: item.unit,
+    quantity: item.quantity,
+    unit_price: item.unit_price,
+    total_price: item.total_price,
+    bundle_id: item.bundle_id,
+    variant_id: item.variant_id,
+  }));
+
+  const { error: itemsErr } = await sb.from("sales_order_items").insert(itemRows);
+  if (itemsErr) {
+    req.log.error(
+      { err: itemsErr, salesOrderId },
+      "sales_order_items insert failed for heavy-item quote request",
+    );
+  }
+
+  logger.info(
+    { salesOrderId, soNumber: finalSoNumber, weightGrams: quote.weight_grams, subtotal },
+    "Heavy-item shipping quote requested",
+  );
+
+  res.json({
+    success: true,
+    sales_order_id: salesOrderId,
+    so_number: finalSoNumber,
+    weight_grams: quote.weight_grams,
   });
 });
 

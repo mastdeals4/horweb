@@ -22,6 +22,13 @@ export interface ShippingQuote {
     rate_inr: number;
   } | null;
   default_weight_used_grams: number;
+  // Set when the cart's total weight exceeds settings.heavy_item_threshold_grams.
+  // The website should hide the Pay button and instead route the customer
+  // through the manual "we'll contact you with shipping cost" flow.
+  // shipping_amount is forced to 0 in this case — the operator quotes it
+  // out-of-band and updates the order later.
+  requires_shipping_quote: boolean;
+  heavy_item_threshold_grams: number | null;
 }
 
 interface ShippingRateRow {
@@ -51,6 +58,30 @@ async function readNumberSetting(key: string, fallback: number): Promise<number>
 }
 
 /**
+ * Read an optional positive integer setting. Returns null when the key
+ * is missing, blank, zero, or otherwise unparseable. Used for the heavy-
+ * item threshold where "missing" means "no threshold" — not "fall back
+ * to a default that would accidentally classify everything as heavy".
+ */
+async function readOptionalPositiveIntSetting(key: string): Promise<number | null> {
+  const sb = getSupabaseAdmin();
+  const { data, error } = await sb
+    .from("settings")
+    .select("value")
+    .eq("key", key)
+    .maybeSingle();
+  if (error) {
+    logger.warn({ err: error, key }, "Could not read setting");
+    return null;
+  }
+  const raw = (data as { value?: string } | null)?.value;
+  if (raw == null || raw.trim() === "") return null;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n <= 0) return null;
+  return Math.round(n);
+}
+
+/**
  * Compute the shipping fee for a cart.
  *
  * Inputs are the *already-priced* lines from priceCartLines() — bundles
@@ -75,9 +106,10 @@ export async function computeShippingQuote(opts: {
 }): Promise<ShippingQuote> {
   const sb = getSupabaseAdmin();
 
-  const [freeThreshold, defaultWeight] = await Promise.all([
+  const [freeThreshold, defaultWeight, heavyThreshold] = await Promise.all([
     readNumberSetting("free_shipping_threshold_inr", 2000),
     readNumberSetting("default_weight_grams_fallback", 500),
+    readOptionalPositiveIntSetting("heavy_item_threshold_grams"),
   ]);
 
   let totalWeight = 0;
@@ -86,6 +118,28 @@ export async function computeShippingQuote(opts: {
     totalWeight += Math.max(0, w) * Math.max(0, line.quantity);
   }
   totalWeight = Math.round(totalWeight);
+
+  // Heavy-item shortcut. When the parcel exceeds what we can safely
+  // courier at flat rates, we skip both the free-shipping check and the
+  // slab lookup and flag the cart so the website routes the customer
+  // through the manual quote flow. shipping_amount is 0 here because
+  // the operator will set the real amount once they have a courier
+  // quote — the order is persisted with courier_charges = 0 and
+  // requires_shipping_quote = true.
+  if (heavyThreshold != null && totalWeight > heavyThreshold) {
+    return {
+      weight_grams: totalWeight,
+      subtotal: opts.subtotal,
+      shipping_amount: 0,
+      free_shipping_threshold: freeThreshold,
+      qualifies_for_free: false,
+      amount_to_free_shipping: Math.max(0, freeThreshold - opts.subtotal),
+      applied_slab: null,
+      default_weight_used_grams: defaultWeight,
+      requires_shipping_quote: true,
+      heavy_item_threshold_grams: heavyThreshold,
+    };
+  }
 
   // Free-shipping shortcut. We still report the weight so the UI can
   // show how heavy the parcel is.
@@ -99,6 +153,8 @@ export async function computeShippingQuote(opts: {
       amount_to_free_shipping: 0,
       applied_slab: null,
       default_weight_used_grams: defaultWeight,
+      requires_shipping_quote: false,
+      heavy_item_threshold_grams: heavyThreshold,
     };
   }
 
@@ -150,5 +206,7 @@ export async function computeShippingQuote(opts: {
       rate_inr: shippingAmount,
     },
     default_weight_used_grams: defaultWeight,
+    requires_shipping_quote: false,
+    heavy_item_threshold_grams: heavyThreshold,
   };
 }

@@ -27,6 +27,10 @@ interface ShippingQuote {
   free_shipping_threshold_inr: number;
   qualifies_for_free_shipping: boolean;
   amount_to_free_shipping_inr: number;
+  // When true, the parcel exceeds the heavy-item threshold and the
+  // customer is routed through the manual quote flow instead of paying.
+  requires_shipping_quote?: boolean;
+  heavy_item_threshold_grams?: number | null;
 }
 
 export function CartDrawer() {
@@ -36,6 +40,9 @@ export function CartDrawer() {
   const navigate = useNavigate();
 
   const [step, setStep] = useState<CheckoutStep>("cart");
+  // Distinguishes a normal paid order from a heavy-item quote-pending
+  // order on the success screen — the copy and follow-up are different.
+  const [isQuotePending, setIsQuotePending] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -107,7 +114,10 @@ export function CartDrawer() {
   }, [isOpen, items, user]);
 
   useEffect(() => {
-    if (isOpen) setStep("cart");
+    if (isOpen) {
+      setStep("cart");
+      setIsQuotePending(false);
+    }
   }, [isOpen]);
 
   useEffect(() => {
@@ -164,6 +174,18 @@ export function CartDrawer() {
           : { product_id: it.id, quantity: it.quantity },
     );
 
+    const customerPayload = { name, phone, address, city, state, pincode };
+    const shipToPayload = shipToDifferent
+      ? {
+          name: shipName,
+          phone: shipPhone,
+          address: shipAddress,
+          city: shipCity,
+          state: shipState,
+          pincode: shipPincode,
+        }
+      : null;
+
     const { data: sessionData } = await supabase.auth.getSession();
     const accessToken = sessionData.session?.access_token;
     if (!accessToken) {
@@ -175,6 +197,37 @@ export function CartDrawer() {
       "Content-Type": "application/json",
       Authorization: `Bearer ${accessToken}`,
     };
+
+    // ── Heavy-parcel branch ───────────────────────────────────────────
+    // Skip Razorpay entirely. Persist a quote-pending order and show
+    // the success screen with the "we'll contact you" copy.
+    if (shipQuote?.requires_shipping_quote) {
+      try {
+        const quoteRes = await fetch("/api/checkout/quote-request", {
+          method: "POST",
+          headers: authHeaders,
+          body: JSON.stringify({
+            items: apiItems,
+            customer: customerPayload,
+            ship_to: shipToPayload,
+          }),
+        });
+        if (!quoteRes.ok) {
+          const body = await quoteRes.json().catch(() => ({}));
+          throw new Error(body?.message || body?.error || `HTTP ${quoteRes.status}`);
+        }
+        const quoteData = (await quoteRes.json()) as CheckoutResult;
+        setResult(quoteData);
+        setIsQuotePending(true);
+        clear();
+        setStep("success");
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "Could not submit your shipping quote request.";
+        setErrorMessage(msg);
+        setStep("error");
+      }
+      return;
+    }
 
     try {
       const orderRes = await fetch("/api/razorpay/order", {
@@ -228,17 +281,8 @@ export function CartDrawer() {
                   razorpay_payment_id: resp.razorpay_payment_id,
                   razorpay_signature: resp.razorpay_signature,
                   items: apiItems,
-                  customer: { name, phone, address, city, state, pincode },
-                  ship_to: shipToDifferent
-                    ? {
-                        name: shipName,
-                        phone: shipPhone,
-                        address: shipAddress,
-                        city: shipCity,
-                        state: shipState,
-                        pincode: shipPincode,
-                      }
-                    : null,
+                  customer: customerPayload,
+                  ship_to: shipToPayload,
                 }),
               });
 
@@ -437,8 +481,20 @@ export function CartDrawer() {
                   </span>
                 </div>
 
+                {/* ── Heavy-parcel notice (overrides free-shipping hint) ─── */}
+                {shipQuote?.requires_shipping_quote && (
+                  <div className="bg-amber-50 border border-amber-200 rounded-md px-2.5 py-2 -mt-1" data-testid="block-heavy-parcel-notice">
+                    <p className="font-body text-[11px] text-amber-800 leading-snug">
+                      <Package className="inline w-3 h-3 mr-1 -mt-0.5" />
+                      <span className="font-semibold">Heavy parcel</span> — about{" "}
+                      {(shipQuote.weight_grams / 1000).toFixed(1)} kg. Shipping cost varies by
+                      destination, so we'll contact you with a courier quote before dispatch.
+                    </p>
+                  </div>
+                )}
+
                 {/* ── Free-shipping progress hint ───────────────────── */}
-                {shipQuote && !shipQuote.qualifies_for_free_shipping && shipQuote.amount_to_free_shipping_inr > 0 && (
+                {shipQuote && !shipQuote.requires_shipping_quote && !shipQuote.qualifies_for_free_shipping && shipQuote.amount_to_free_shipping_inr > 0 && (
                   <div className="bg-heer-cream-alt/70 border border-heer-sand rounded-md px-2.5 py-1.5 -mt-1" data-testid="block-free-shipping-progress">
                     <p className="font-body text-[11px] text-heer-text leading-snug">
                       <Truck className="inline w-3 h-3 mr-1 -mt-0.5 text-heer-terra" />
@@ -475,7 +531,7 @@ export function CartDrawer() {
                 >
                   {isShoppingMode ? (
                     <>
-                      Proceed to Checkout
+                      {shipQuote?.requires_shipping_quote ? "Continue to Quote Request" : "Proceed to Checkout"}
                       <ArrowRight className="w-4 h-4" />
                     </>
                   ) : (
@@ -624,6 +680,10 @@ export function CartDrawer() {
                   </span>
                   {shipQuoteLoading ? (
                     <Loader2 className="w-3 h-3 animate-spin text-heer-muted" />
+                  ) : shipQuote?.requires_shipping_quote ? (
+                    <span className="text-amber-700 font-semibold text-xs" data-testid="text-checkout-shipping">
+                      Quoted separately
+                    </span>
                   ) : shipQuote?.qualifies_for_free_shipping ? (
                     <span className="text-emerald-600 font-semibold" data-testid="text-checkout-shipping">FREE</span>
                   ) : shipQuote ? (
@@ -635,12 +695,22 @@ export function CartDrawer() {
                   )}
                 </div>
                 <div className="border-t border-heer-sand pt-1.5 mt-1.5 flex items-center justify-between font-accent text-base">
-                  <span className="text-heer-text font-medium">Total</span>
+                  <span className="text-heer-text font-medium">
+                    {shipQuote?.requires_shipping_quote ? "Items Total" : "Total"}
+                  </span>
                   <span className="font-heading text-heer-terra font-semibold" data-testid="text-checkout-total">
-                    ₹{(shipQuote?.total_inr ?? subtotal).toLocaleString("en-IN")}
+                    ₹{(shipQuote?.requires_shipping_quote
+                      ? shipQuote.subtotal_inr
+                      : (shipQuote?.total_inr ?? subtotal)
+                    ).toLocaleString("en-IN")}
                   </span>
                 </div>
-                {shipQuote && !shipQuote.qualifies_for_free_shipping && shipQuote.amount_to_free_shipping_inr > 0 && (
+                {shipQuote?.requires_shipping_quote && (
+                  <p className="font-body text-[11px] text-amber-800 leading-snug pt-1">
+                    No payment is taken now. We'll send you a final invoice including shipping once we've quoted your courier.
+                  </p>
+                )}
+                {shipQuote && !shipQuote.requires_shipping_quote && !shipQuote.qualifies_for_free_shipping && shipQuote.amount_to_free_shipping_inr > 0 && (
                   <p className="font-body text-[11px] text-heer-muted leading-snug pt-1">
                     Add ₹{shipQuote.amount_to_free_shipping_inr.toLocaleString("en-IN")} more for free shipping.
                   </p>
@@ -655,8 +725,14 @@ export function CartDrawer() {
             <SheetFooter>
               <div className="flex gap-2">
                 <Button type="button" variant="outline" onClick={() => setStep("cart")} className="flex-1" data-testid="button-checkout-back">Back</Button>
-                <Button type="submit" className="flex-1 bg-heer-terra hover:bg-heer-terra-dark text-white" data-testid="button-pay-now">
-                  Pay ₹{(shipQuote?.total_inr ?? subtotal).toLocaleString("en-IN")}
+                <Button
+                  type="submit"
+                  className="flex-1 bg-heer-terra hover:bg-heer-terra-dark text-white"
+                  data-testid={shipQuote?.requires_shipping_quote ? "button-request-quote" : "button-pay-now"}
+                >
+                  {shipQuote?.requires_shipping_quote
+                    ? "Request Shipping Quote"
+                    : `Pay ₹${(shipQuote?.total_inr ?? subtotal).toLocaleString("en-IN")}`}
                 </Button>
               </div>
             </SheetFooter>
@@ -666,7 +742,9 @@ export function CartDrawer() {
         {step === "processing" && (
           <div className="flex-1 flex flex-col items-center justify-center gap-3 px-6 py-12 text-center">
             <Loader2 className="w-10 h-10 text-heer-terra animate-spin" />
-            <p className="font-heading text-heer-text">Opening secure payment…</p>
+            <p className="font-heading text-heer-text">
+              {shipQuote?.requires_shipping_quote ? "Submitting your request…" : "Opening secure payment…"}
+            </p>
             <p className="font-body text-sm text-heer-muted">Don't refresh or close this window.</p>
           </div>
         )}
@@ -677,13 +755,19 @@ export function CartDrawer() {
               <CheckCircle className="w-9 h-9 text-emerald-600" />
             </div>
             <div>
-              <p className="font-heading text-heer-text text-lg font-semibold">Thank you!</p>
+              <p className="font-heading text-heer-text text-lg font-semibold">
+                {isQuotePending ? "Request received!" : "Thank you!"}
+              </p>
               <p className="font-body text-sm text-heer-muted mt-1">
-                Your order{result?.so_number ? ` ${result.so_number}` : ""} has been confirmed.
+                {isQuotePending
+                  ? `We've logged your request${result?.so_number ? ` (${result.so_number})` : ""}.`
+                  : `Your order${result?.so_number ? ` ${result.so_number}` : ""} has been confirmed.`}
               </p>
             </div>
             <p className="font-body text-xs text-heer-muted max-w-xs">
-              Our team will reach out shortly with shipping details. You can also see this order under My Account.
+              {isQuotePending
+                ? "Because your parcel is heavy, our team will quote shipping based on your destination and contact you with a final invoice. No payment was taken now."
+                : "Our team will reach out shortly with shipping details. You can also see this order under My Account."}
             </p>
             <div className="flex gap-2 w-full mt-2">
               <Button asChild variant="outline" className="flex-1" onClick={() => closeCart()} data-testid="button-success-account">

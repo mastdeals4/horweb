@@ -38,6 +38,10 @@ interface SalesOrder {
   so_number: string | null;
   total_amount: number;
   status: string;
+  // Heavy-item flow: when both are set the order is awaiting a manual
+  // courier quote from the operator and no payment has been taken yet.
+  requires_shipping_quote: boolean | null;
+  shipping_quote_status: string | null;
   created_at: string;
 }
 
@@ -159,7 +163,7 @@ export default function AccountPage() {
       const ordersReq = cId
         ? supabase
             .from("sales_orders")
-            .select("id, so_number, total_amount, status, created_at")
+            .select("id, so_number, total_amount, status, requires_shipping_quote, shipping_quote_status, created_at")
             .eq("customer_id", cId)
             .order("created_at", { ascending: false })
             .limit(20)
@@ -378,7 +382,17 @@ export default function AccountPage() {
                             <p className="font-accent font-semibold text-heer-terra text-base" data-testid={`text-order-amount-${order.id}`}>
                               ₹{order.total_amount.toLocaleString("en-IN")}
                             </p>
-                            <StatusPill status={order.status} />
+                            <div className="flex items-center justify-end gap-1.5 flex-wrap">
+                              <StatusPill status={order.status} />
+                              {order.requires_shipping_quote && order.shipping_quote_status === "pending" && (
+                                <span
+                                  className="text-[10px] font-accent font-medium px-2 py-0.5 rounded-full bg-amber-100 text-amber-800"
+                                  data-testid={`pill-quote-pending-${order.id}`}
+                                >
+                                  Awaiting shipping quote
+                                </span>
+                              )}
+                            </div>
                           </div>
                         </Link>
                       ))}

@@ -183,6 +183,11 @@ export type Database = {
           total_amount: number;
           notes: string | null;
           is_b2b: boolean;
+          // Heavy-item flow: when true, the order was created without
+          // payment via /api/checkout/quote-request and is awaiting the
+          // operator to set courier_charges and invoice separately.
+          requires_shipping_quote: boolean | null;
+          shipping_quote_status: string | null;
           created_at: string;
           updated_at: string;
         };

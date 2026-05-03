@@ -260,6 +260,10 @@ router.post("/shipping/quote", requireAuth, async (req, res) => {
       amount_to_free_shipping_inr: quote.amount_to_free_shipping,
       applied_slab: quote.applied_slab,
       default_weight_used_grams: quote.default_weight_used_grams,
+      // Heavy-cart flag: when true the website hides the Pay button and
+      // shows the "Request Shipping Quote" path instead.
+      requires_shipping_quote: quote.requires_shipping_quote,
+      heavy_item_threshold_grams: quote.heavy_item_threshold_grams,
     });
   } catch (err) {
     req.log.error({ err }, "Shipping quote failed");
