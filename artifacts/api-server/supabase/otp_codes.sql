@@ -27,6 +27,45 @@ create index if not exists otp_codes_active_lookup_idx
 alter table public.otp_codes enable row level security;
 -- Intentionally NO policies — only the service-role key can touch this table.
 
--- Optional housekeeping: a periodic cleanup of expired/consumed codes
--- can be added later via pg_cron. The website only ever reads recent rows
--- so the table stays small in practice.
+-- Housekeeping: keep the table small by deleting rows that are either
+-- already consumed or expired more than 7 days ago. Without this the
+-- table grows by one row per OTP request forever, which eventually
+-- hurts the per-phone lookup indexes used by routes/otp.ts.
+--
+-- We schedule it via pg_cron so it runs inside the database with no
+-- application involvement. Safe to re-run: the extension + function +
+-- schedule are all idempotent.
+
+create extension if not exists pg_cron;
+
+create or replace function public.otp_codes_cleanup()
+returns void
+language sql
+security definer
+set search_path = public
+as $$
+  delete from public.otp_codes
+  where consumed_at is not null
+     or expires_at < now() - interval '7 days';
+$$;
+
+-- Unschedule any previous version of the job before re-creating it so
+-- this script remains idempotent across re-runs.
+do $$
+declare
+  jobid bigint;
+begin
+  for jobid in
+    select j.jobid from cron.job j where j.jobname = 'otp_codes_cleanup_daily'
+  loop
+    perform cron.unschedule(jobid);
+  end loop;
+end
+$$;
+
+-- Run daily at 03:17 UTC (off-peak for India traffic).
+select cron.schedule(
+  'otp_codes_cleanup_daily',
+  '17 3 * * *',
+  $$select public.otp_codes_cleanup();$$
+);

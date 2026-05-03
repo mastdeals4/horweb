@@ -18,6 +18,20 @@ RLS-locked `public.otp_codes` table that only the service-role key can read.
 
 You only need to run this once per environment (dev + prod).
 
+The same script also installs a **pg_cron job** (`otp_codes_cleanup_daily`)
+that runs every day at 03:17 UTC and deletes rows where `consumed_at IS
+NOT NULL` or `expires_at < now() - interval '7 days'`. This keeps the
+per-phone lookup indexes fast as the site scales — without it the table
+grows by one row per OTP request forever. The script is idempotent, so
+re-running `otp_codes.sql` after edits will simply replace the cleanup
+function and reschedule the job.
+
+> ℹ️ `pg_cron` is preinstalled on Supabase but the schedule lives in the
+> `cron` schema, which only the `postgres` role can manage. Running the
+> SQL file from the Supabase SQL Editor (which uses `postgres`) works;
+> running it via the service-role API key will fail on the
+> `cron.schedule(...)` line.
+
 ## 2. Provision Meta WhatsApp Cloud API
 
 1. Finish Meta Business Verification for HEER on
