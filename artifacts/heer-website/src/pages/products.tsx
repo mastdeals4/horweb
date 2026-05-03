@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { MAIN_CATEGORIES, subsForMains } from "@/lib/categories";
+import { useTaxonomy, liveSubsForMains } from "@/lib/use-taxonomy";
 import { cn } from "@/lib/utils";
 
 interface Product {
@@ -84,7 +84,6 @@ function pickPrimaryImage(
   return sorted[0]?.url ?? fallback;
 }
 
-const CATEGORIES = MAIN_CATEGORIES;
 const DIRECTIONS = ["North", "North-East", "East", "South-East", "South", "South-West", "West", "North-West"];
 const BENEFITS = ["Wealth", "Health", "Relationships", "Career", "Peace", "Protection", "Creativity", "Spiritual Growth"];
 
@@ -121,6 +120,7 @@ export default function ProductsPage() {
   const [loading, setLoading] = useState(true);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [search, setSearch] = useState(searchParams.get("q") ?? "");
+  const { taxonomy, loading: taxonomyLoading } = useTaxonomy();
 
   const isB2B = profile?.category === "B2B";
 
@@ -252,10 +252,11 @@ export default function ProductsPage() {
 
   // Sub-category facet — only show subs that belong to the currently
   // selected main(s). When no main is selected, show ALL subs across the
-  // taxonomy so power users can still drill in.
+  // taxonomy so power users can still drill in. Sourced LIVE from the DB
+  // via useTaxonomy() so ERP edits propagate without code changes.
   const subCategoryOptions = useMemo(
-    () => subsForMains(selectedCategories).map((s) => s.label),
-    [selectedCategories],
+    () => liveSubsForMains(taxonomy, selectedCategories).map((s) => s.label),
+    [taxonomy, selectedCategories],
   );
 
   // Apply price filter + sort client-side using the effective price (B2B rate
@@ -316,19 +317,30 @@ export default function ProductsPage() {
     return (
       <div className="space-y-0">
         <FilterSection title="Category">
-          {CATEGORIES.map((cat) => (
-            <div key={cat} className="flex items-center gap-2">
-              <Checkbox
-                id={`cat-${cat}`}
-                checked={selectedCategories.includes(cat)}
-                onCheckedChange={(c) => updateFilter("category", cat, !!c)}
-                data-testid={`checkbox-category-${cat.toLowerCase().replace(/\s+/g, "-")}`}
-              />
-              <Label htmlFor={`cat-${cat}`} className="font-body text-sm font-normal cursor-pointer">
-                {cat}
-              </Label>
-            </div>
-          ))}
+          {taxonomyLoading ? (
+            <p className="font-body text-xs text-heer-muted">Loading…</p>
+          ) : taxonomy.length === 0 ? (
+            <p className="font-body text-xs text-heer-muted">No categories available.</p>
+          ) : (
+            taxonomy.map((cat, i) => {
+              // Composite key — slug alone could collide if two labels normalize
+              // to the same slug (e.g. "Vastu & Yantras" vs "Vastu and Yantras").
+              const key = `${cat.slug}-${i}`;
+              return (
+                <div key={key} className="flex items-center gap-2">
+                  <Checkbox
+                    id={`cat-${key}`}
+                    checked={selectedCategories.includes(cat.label)}
+                    onCheckedChange={(c) => updateFilter("category", cat.label, !!c)}
+                    data-testid={`checkbox-category-${cat.slug}`}
+                  />
+                  <Label htmlFor={`cat-${key}`} className="font-body text-sm font-normal cursor-pointer">
+                    {cat.label}
+                  </Label>
+                </div>
+              );
+            })
+          )}
         </FilterSection>
 
         {subCategoryOptions.length > 0 && (

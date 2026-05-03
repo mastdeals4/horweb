@@ -76,6 +76,17 @@ interface ProductDetail {
   } | null;
 }
 
+interface ComboBundle {
+  id: string;
+  name: string;
+  slug: string;
+  short_description: string | null;
+  image_url: string | null;
+  bundle_price: number;
+  mrp: number | null;
+  product_bundle_items: { id: string }[] | null;
+}
+
 interface RelatedProduct {
   id: string;
   name: string;
@@ -153,6 +164,7 @@ export default function ProductDetailPage() {
   const [gallery, setGallery] = useState<ProductImage[]>([]);
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   const [related, setRelated] = useState<RelatedProduct[]>([]);
+  const [combos, setCombos] = useState<ComboBundle[]>([]);
   const [b2bRate, setB2bRate] = useState<number | null>(null);
   const [variants, setVariants] = useState<ProductVariant[]>([]);
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
@@ -168,10 +180,38 @@ export default function ProductDetailPage() {
 
   useEffect(() => {
     if (!slug) return;
+    // Cancellation guard — if the user navigates between PDPs (or auth state
+    // flips B2B mode) while a fetch is in flight, drop the stale results
+    // instead of overwriting the new product's state.
+    let cancelled = false;
+    async function fetchCombosFor(productId: string) {
+      // Find every active, in-window bundle that includes this product.
+      const today = new Date().toISOString();
+      const { data: linkRows } = await supabase
+        .from("product_bundle_items")
+        .select("bundle_id")
+        .eq("product_id", productId);
+      const bundleIds = Array.from(new Set((linkRows ?? []).map((r) => r.bundle_id))).filter(Boolean);
+      if (bundleIds.length === 0) { setCombos([]); return; }
+      const { data: bundleRows } = await supabase
+        .from("product_bundles")
+        .select("id, name, slug, short_description, image_url, bundle_price, mrp, valid_from, valid_to, sort_order, product_bundle_items(id)")
+        .in("id", bundleIds)
+        .eq("is_active", true)
+        .eq("show_on_website", true)
+        .order("sort_order", { ascending: true });
+      const all = (bundleRows as unknown as (ComboBundle & { valid_from: string | null; valid_to: string | null })[]) ?? [];
+      const visible = all.filter(
+        (b) => (!b.valid_from || b.valid_from <= today) && (!b.valid_to || b.valid_to >= today),
+      );
+      if (!cancelled) setCombos(visible);
+    }
+
     async function fetchProduct() {
       setLoading(true);
       setGallery([]);
       setActiveImageIdx(0);
+      setCombos([]);
       setVariants([]);
       setSelectedVariantId(null);
 
@@ -261,6 +301,7 @@ export default function ProductDetailPage() {
               .limit(4);
             setRelated((relData as unknown as RelatedProduct[]) ?? []);
           }
+          await fetchCombosFor(pd.id);
         }
         setLoading(false);
         return;
@@ -319,6 +360,8 @@ export default function ProductDetailPage() {
         setRelated((relData as unknown as RelatedProduct[]) ?? []);
       }
 
+      await fetchCombosFor(raw.products.id);
+
       if (isB2B && profile?.id) {
         // profile.id IS the customers.id. Respect effective_from/effective_to
         // windows so an expired rate card never overrides selling_price.
@@ -342,6 +385,7 @@ export default function ProductDetailPage() {
       setLoading(false);
     }
     fetchProduct();
+    return () => { cancelled = true; };
   }, [slug, isB2B, profile]);
 
   // Keyboard arrows navigate the gallery on desktop. Suppressed when the
@@ -1069,6 +1113,64 @@ export default function ProductDetailPage() {
               ))}
             </div>
           </div>
+
+          {/* ── Combo offers that include this product ─────────────────── */}
+          {combos.length > 0 && (
+            <section className="mb-8" data-testid="section-combos">
+              <div className="flex items-end justify-between mb-5">
+                <div>
+                  <p className="font-accent text-heer-gold text-[10px] uppercase tracking-[0.22em] mb-1">Save with a curated set</p>
+                  <h2 className="font-heading text-2xl text-heer-text">Combos with this product</h2>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {combos.map((c) => {
+                  const itemCount = c.product_bundle_items?.length ?? 0;
+                  const savings = c.mrp && c.mrp > c.bundle_price ? c.mrp - c.bundle_price : 0;
+                  const savingsPct = c.mrp && c.mrp > 0 ? Math.round((savings / c.mrp) * 100) : 0;
+                  return (
+                    <Link
+                      key={c.id}
+                      to={`/bundles/${c.slug}`}
+                      className="group flex bg-white border border-heer-sand rounded-2xl overflow-hidden hover:border-heer-terra/40 hover:shadow-md transition-all"
+                      data-testid={`link-combo-${c.slug}`}
+                    >
+                      {c.image_url ? (
+                        <img src={c.image_url} alt={c.name} className="w-28 h-28 object-cover shrink-0" loading="lazy" />
+                      ) : (
+                        <div className="w-28 h-28 bg-heer-stone shrink-0 flex items-center justify-center">
+                          <Package className="w-8 h-8 text-heer-sand" />
+                        </div>
+                      )}
+                      <div className="flex-1 p-3 min-w-0">
+                        <p className="font-accent text-[10px] uppercase tracking-wider text-heer-terra mb-0.5">
+                          Combo · {itemCount} item{itemCount === 1 ? "" : "s"}
+                        </p>
+                        <h3 className="font-heading text-sm text-heer-text font-semibold leading-snug mb-1 line-clamp-2 group-hover:text-heer-terra transition-colors">
+                          {c.name}
+                        </h3>
+                        <div className="flex items-baseline gap-2 flex-wrap">
+                          <span className="font-heading text-base text-heer-text font-semibold">
+                            ₹{Math.round(c.bundle_price).toLocaleString("en-IN")}
+                          </span>
+                          {c.mrp && c.mrp > c.bundle_price && (
+                            <>
+                              <span className="font-body text-xs text-heer-muted line-through">
+                                ₹{Math.round(c.mrp).toLocaleString("en-IN")}
+                              </span>
+                              <span className="font-accent text-[10px] font-semibold text-green-700">
+                                Save {savingsPct}%
+                              </span>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    </Link>
+                  );
+                })}
+              </div>
+            </section>
+          )}
 
           {/* Related products */}
           {related.length > 0 && (

@@ -1,18 +1,21 @@
 import { useState, useRef, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Menu, X, User, ShoppingBag, ChevronDown, ShoppingCart, Heart, Tag } from "lucide-react";
+import { Menu, X, User, ShoppingBag, ChevronDown, ShoppingCart, Heart } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useShoppingMode } from "@/context/ShoppingModeContext";
 import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
-import { TAXONOMY } from "@/lib/categories";
+import { useTaxonomy } from "@/lib/use-taxonomy";
 import { cn } from "@/lib/utils";
 
 /**
  * Mega-menu Products dropdown — mirrors plusvalueindia.com structure.
- * Two-pane layout on desktop: left column lists the 6 main categories
- * (Crystals, Pyramids, Feng Shui, Vastu & Yantras, Handicraft, Dowsing),
+ * Two-pane layout on desktop: left column lists the main categories,
  * right pane shows the sub-categories of whichever main is hovered/active.
+ *
+ * Categories are read LIVE from the products table via useTaxonomy(), so
+ * any add/rename/delete in the ERP automatically updates the menu — no
+ * code changes required.
  */
 function ProductsMegaMenu() {
   const [open, setOpen] = useState(false);
@@ -20,6 +23,7 @@ function ProductsMegaMenu() {
   const ref = useRef<HTMLDivElement>(null);
   const location = useLocation();
   const isActive = location.pathname.startsWith("/products");
+  const { taxonomy, loading } = useTaxonomy();
 
   useEffect(() => {
     function handleClick(e: MouseEvent) {
@@ -29,7 +33,9 @@ function ProductsMegaMenu() {
     return () => document.removeEventListener("mousedown", handleClick);
   }, []);
 
-  const active = TAXONOMY[activeIdx];
+  // Clamp activeIdx in case the taxonomy shrinks while the menu is open.
+  const safeIdx = Math.min(activeIdx, Math.max(0, taxonomy.length - 1));
+  const active = taxonomy[safeIdx];
 
   return (
     <div ref={ref} className="relative">
@@ -63,47 +69,65 @@ function ProductsMegaMenu() {
               All Products →
             </Link>
             <div className="h-px bg-heer-sand/70 mx-3 my-1" />
-            {TAXONOMY.map((cat, i) => (
-              <Link
-                key={cat.slug}
-                to={`/products?category=${encodeURIComponent(cat.label)}`}
-                onMouseEnter={() => setActiveIdx(i)}
-                onFocus={() => setActiveIdx(i)}
-                onClick={() => setOpen(false)}
-                className={cn(
-                  "block px-4 py-2.5 font-body text-sm transition-colors",
-                  i === activeIdx
-                    ? "bg-white text-heer-terra font-semibold"
-                    : "text-heer-text hover:bg-white/70 hover:text-heer-terra"
-                )}
-                data-testid={`link-main-${cat.slug}`}
-              >
-                {cat.label}
-              </Link>
-            ))}
+            {loading ? (
+              <div className="px-4 py-2 font-body text-xs text-heer-muted">Loading…</div>
+            ) : taxonomy.length === 0 ? (
+              <div className="px-4 py-2 font-body text-xs text-heer-muted">No categories yet</div>
+            ) : (
+              taxonomy.map((cat, i) => (
+                <Link
+                  key={`${cat.slug}-${i}`}
+                  to={`/products?category=${encodeURIComponent(cat.label)}`}
+                  onMouseEnter={() => setActiveIdx(i)}
+                  onFocus={() => setActiveIdx(i)}
+                  onClick={() => setOpen(false)}
+                  className={cn(
+                    "block px-4 py-2.5 font-body text-sm transition-colors",
+                    i === safeIdx
+                      ? "bg-white text-heer-terra font-semibold"
+                      : "text-heer-text hover:bg-white/70 hover:text-heer-terra"
+                  )}
+                  data-testid={`link-main-${cat.slug}`}
+                >
+                  {cat.label}
+                </Link>
+              ))
+            )}
           </div>
           {/* Subs panel */}
           <div className="p-4">
-            <Link
-              to={`/products?category=${encodeURIComponent(active.label)}`}
-              onClick={() => setOpen(false)}
-              className="block font-heading text-base text-heer-text font-semibold mb-3 hover:text-heer-terra transition-colors"
-            >
-              {active.label} <span className="font-accent text-[11px] text-heer-muted ml-1">View all →</span>
-            </Link>
-            <div className="grid grid-cols-2 gap-x-4 gap-y-1">
-              {active.subs.map((sub) => (
+            {active ? (
+              <>
                 <Link
-                  key={sub.slug}
-                  to={`/products?category=${encodeURIComponent(active.label)}&sub_category=${encodeURIComponent(sub.label)}`}
+                  to={`/products?category=${encodeURIComponent(active.label)}`}
                   onClick={() => setOpen(false)}
-                  className="block px-2 py-1.5 font-body text-[13px] text-heer-text/85 rounded hover:text-heer-terra hover:bg-heer-stone/50 transition-colors truncate"
-                  data-testid={`link-sub-${sub.slug}`}
+                  className="block font-heading text-base text-heer-text font-semibold mb-3 hover:text-heer-terra transition-colors"
                 >
-                  {sub.label}
+                  {active.label} <span className="font-accent text-[11px] text-heer-muted ml-1">View all →</span>
                 </Link>
-              ))}
-            </div>
+                {active.subs.length > 0 ? (
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-1">
+                    {active.subs.map((sub, si) => (
+                      <Link
+                        key={`${active.slug}-${sub.slug}-${si}`}
+                        to={`/products?category=${encodeURIComponent(active.label)}&sub_category=${encodeURIComponent(sub.label)}`}
+                        onClick={() => setOpen(false)}
+                        className="block px-2 py-1.5 font-body text-[13px] text-heer-text/85 rounded hover:text-heer-terra hover:bg-heer-stone/50 transition-colors truncate"
+                        data-testid={`link-sub-${sub.slug}`}
+                      >
+                        {sub.label}
+                      </Link>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="font-body text-xs text-heer-muted">
+                    No sub-categories yet — browse all {active.label}.
+                  </p>
+                )}
+              </>
+            ) : (
+              <p className="font-body text-sm text-heer-muted">Browse our full catalogue.</p>
+            )}
           </div>
         </div>
       )}
@@ -119,14 +143,24 @@ export function Navbar() {
   const { itemCount, openCart } = useCart();
   const { count: wishlistCount } = useWishlist();
   const location = useLocation();
+  const { taxonomy, loading: taxonomyLoading } = useTaxonomy();
 
   const isActive = (path: string) => location.pathname === path;
 
   return (
     <>
-      {/* Announcement bar */}
-      <div className="bg-heer-terra text-white text-center py-2 px-4 font-accent text-xs tracking-wide">
-        ✦ Authentic Vastu Remedies · Pan-India Shipping · Expert-Curated by Prachi ✦
+      {/* ── Announcement bar ───────────────────────────────────────────────
+          Single line, Poppins (font-accent), ALL CAPS, tight letter-spacing.
+          Uses interpunct separators with a soft gold dividing dot for a
+          neat editorial feel. */}
+      <div className="bg-heer-terra text-white">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-1.5 flex items-center justify-center gap-3 font-accent text-[10px] sm:text-[11px] font-medium uppercase tracking-[0.18em]">
+          <span>Authentic Vastu Remedies</span>
+          <span className="text-heer-gold/90 select-none" aria-hidden="true">•</span>
+          <span className="hidden sm:inline">Pan-India Shipping</span>
+          <span className="hidden sm:inline text-heer-gold/90 select-none" aria-hidden="true">•</span>
+          <span>Curated by Prachi</span>
+        </div>
       </div>
 
       <header className="sticky top-0 z-40 bg-heer-cream/97 backdrop-blur-md border-b border-heer-sand">
@@ -144,7 +178,7 @@ export function Navbar() {
               </div>
             </Link>
 
-            {/* Desktop nav */}
+            {/* Desktop nav — Combos removed (now surfaced on each PDP that has them). */}
             <nav className="hidden md:flex items-center gap-0.5">
               <Link
                 to="/"
@@ -157,16 +191,6 @@ export function Navbar() {
                 Home
               </Link>
               <ProductsMegaMenu />
-              <Link
-                to="/bundles"
-                className={cn(
-                  "px-4 py-2 rounded-lg font-accent text-sm tracking-wide transition-colors flex items-center gap-1",
-                  isActive("/bundles") ? "text-heer-terra bg-heer-terra/8 font-semibold" : "text-heer-text/80 hover:text-heer-terra hover:bg-heer-terra/5 font-medium"
-                )}
-                data-testid="link-nav-bundles"
-              >
-                <Tag className="w-3.5 h-3.5" /> Combos
-              </Link>
               <Link
                 to="/vastu-guide"
                 className={cn(
@@ -266,7 +290,7 @@ export function Navbar() {
           </div>
         </div>
 
-        {/* Mobile nav — collapsible category sections */}
+        {/* Mobile nav — collapsible category sections, also driven live from DB. */}
         {mobileOpen && (
           <div className="md:hidden border-t border-heer-sand/70 bg-heer-cream py-2 px-4 max-h-[calc(100vh-100px)] overflow-y-auto">
             <Link to="/" onClick={() => setMobileOpen(false)} className="block px-3 py-2.5 font-accent text-sm font-medium text-heer-text/80 hover:text-heer-terra rounded-lg hover:bg-heer-terra/5 transition-colors">Home</Link>
@@ -274,46 +298,56 @@ export function Navbar() {
 
             <div className="my-1 border-t border-heer-sand/70" />
             <p className="px-3 pt-2 pb-1 font-accent text-[10px] uppercase tracking-widest text-heer-muted">Shop by Category</p>
-            {TAXONOMY.map((cat) => {
-              const expanded = mobileExpandedCat === cat.slug;
-              return (
-                <div key={cat.slug}>
-                  <button
-                    onClick={() => setMobileExpandedCat(expanded ? null : cat.slug)}
-                    className="w-full flex items-center justify-between px-3 py-2.5 font-accent text-sm font-medium text-heer-text/80 hover:text-heer-terra rounded-lg hover:bg-heer-terra/5 transition-colors"
-                    aria-expanded={expanded}
-                    data-testid={`mobile-cat-toggle-${cat.slug}`}
-                  >
-                    <span>{cat.label}</span>
-                    <ChevronDown className={cn("w-3.5 h-3.5 transition-transform", expanded && "rotate-180")} />
-                  </button>
-                  {expanded && (
-                    <div className="pl-5 pb-1">
-                      <Link
-                        to={`/products?category=${encodeURIComponent(cat.label)}`}
-                        onClick={() => setMobileOpen(false)}
-                        className="block px-3 py-1.5 font-accent text-xs uppercase tracking-wider text-heer-terra hover:bg-heer-terra/5 rounded transition-colors"
-                      >
-                        All {cat.label}
-                      </Link>
-                      {cat.subs.map((sub) => (
+            {taxonomyLoading ? (
+              <p className="px-3 py-2 font-body text-xs text-heer-muted">Loading categories…</p>
+            ) : taxonomy.length === 0 ? (
+              <p className="px-3 py-2 font-body text-xs text-heer-muted">No categories available.</p>
+            ) : (
+              taxonomy.map((cat, i) => {
+                // Composite key prevents collisions when two distinct labels
+                // happen to normalize to the same slug.
+                const rowKey = `${cat.slug}-${i}`;
+                const expanded = mobileExpandedCat === rowKey;
+                return (
+                  <div key={rowKey}>
+                    <button
+                      onClick={() => setMobileExpandedCat(expanded ? null : rowKey)}
+                      className="w-full flex items-center justify-between px-3 py-2.5 font-accent text-sm font-medium text-heer-text/80 hover:text-heer-terra rounded-lg hover:bg-heer-terra/5 transition-colors"
+                      aria-expanded={expanded}
+                      data-testid={`mobile-cat-toggle-${cat.slug}`}
+                    >
+                      <span>{cat.label}</span>
+                      {cat.subs.length > 0 && (
+                        <ChevronDown className={cn("w-3.5 h-3.5 transition-transform", expanded && "rotate-180")} />
+                      )}
+                    </button>
+                    {expanded && (
+                      <div className="pl-5 pb-1">
                         <Link
-                          key={sub.slug}
-                          to={`/products?category=${encodeURIComponent(cat.label)}&sub_category=${encodeURIComponent(sub.label)}`}
+                          to={`/products?category=${encodeURIComponent(cat.label)}`}
                           onClick={() => setMobileOpen(false)}
-                          className="block px-3 py-1.5 font-body text-[13px] text-heer-text/75 hover:text-heer-terra hover:bg-heer-stone/50 rounded transition-colors"
+                          className="block px-3 py-1.5 font-accent text-xs uppercase tracking-wider text-heer-terra hover:bg-heer-terra/5 rounded transition-colors"
                         >
-                          {sub.label}
+                          All {cat.label}
                         </Link>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
+                        {cat.subs.map((sub, si) => (
+                          <Link
+                            key={`${rowKey}-${sub.slug}-${si}`}
+                            to={`/products?category=${encodeURIComponent(cat.label)}&sub_category=${encodeURIComponent(sub.label)}`}
+                            onClick={() => setMobileOpen(false)}
+                            className="block px-3 py-1.5 font-body text-[13px] text-heer-text/75 hover:text-heer-terra hover:bg-heer-stone/50 rounded transition-colors"
+                          >
+                            {sub.label}
+                          </Link>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })
+            )}
 
             <div className="my-1 border-t border-heer-sand/70" />
-            <Link to="/bundles" onClick={() => setMobileOpen(false)} className="block px-3 py-2.5 font-accent text-sm font-medium text-heer-text/80 hover:text-heer-terra rounded-lg hover:bg-heer-terra/5 transition-colors">Combo Offers</Link>
             <Link to="/wishlist" onClick={() => setMobileOpen(false)} className="block px-3 py-2.5 font-accent text-sm font-medium text-heer-text/80 hover:text-heer-terra rounded-lg hover:bg-heer-terra/5 transition-colors">My Wishlist</Link>
             <Link to="/vastu-guide" onClick={() => setMobileOpen(false)} className="block px-3 py-2.5 font-accent text-sm font-medium text-heer-text/80 hover:text-heer-terra rounded-lg hover:bg-heer-terra/5 transition-colors">Vastu Guide</Link>
             <Link to="/contact" onClick={() => setMobileOpen(false)} className="block px-3 py-2.5 font-accent text-sm font-medium text-heer-text/80 hover:text-heer-terra rounded-lg hover:bg-heer-terra/5 transition-colors">Contact</Link>
