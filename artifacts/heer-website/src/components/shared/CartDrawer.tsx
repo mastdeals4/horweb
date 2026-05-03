@@ -19,6 +19,16 @@ interface CheckoutResult {
   sales_order_id: string;
 }
 
+interface ShippingQuote {
+  subtotal_inr: number;
+  shipping_inr: number;
+  total_inr: number;
+  weight_grams: number;
+  free_shipping_threshold_inr: number;
+  qualifies_for_free_shipping: boolean;
+  amount_to_free_shipping_inr: number;
+}
+
 export function CartDrawer() {
   const { items, isOpen, closeCart, setQuantity, removeItem, subtotal, clear } = useCart();
   const { user, profile } = useAuth();
@@ -47,6 +57,54 @@ export function CartDrawer() {
   const [errorMessage, setErrorMessage] = useState("");
   const [result, setResult] = useState<CheckoutResult | null>(null);
   const [expandedBundles, setExpandedBundles] = useState<Record<string, boolean>>({});
+
+  // Server-computed shipping quote. We fetch it whenever the cart contents
+  // change while the drawer is open, so the customer sees an accurate
+  // Subtotal / Shipping / Total breakdown before committing to pay.
+  const [shipQuote, setShipQuote] = useState<ShippingQuote | null>(null);
+  const [shipQuoteLoading, setShipQuoteLoading] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen || items.length === 0 || !user) {
+      setShipQuote(null);
+      return;
+    }
+    const apiItems = items.map((it) =>
+      it.kind === "bundle"
+        ? { bundle_id: it.id, quantity: it.quantity }
+        : it.variantId
+          ? { product_id: it.id, variant_id: it.variantId, quantity: it.quantity }
+          : { product_id: it.id, quantity: it.quantity },
+    );
+    const ctrl = new AbortController();
+    setShipQuoteLoading(true);
+    (async () => {
+      try {
+        const { data: sessionData } = await supabase.auth.getSession();
+        const token = sessionData.session?.access_token;
+        if (!token) return;
+        const r = await fetch("/api/shipping/quote", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ items: apiItems }),
+          signal: ctrl.signal,
+        });
+        if (!r.ok) return;
+        const data = (await r.json()) as ShippingQuote;
+        setShipQuote(data);
+      } catch (err) {
+        if ((err as { name?: string }).name !== "AbortError") {
+          // Quote failure isn't fatal — checkout still works, just with
+          // shipping computed silently on the server side.
+          // eslint-disable-next-line no-console
+          console.warn("Shipping quote fetch failed", err);
+        }
+      } finally {
+        setShipQuoteLoading(false);
+      }
+    })();
+    return () => ctrl.abort();
+  }, [isOpen, items, user]);
 
   useEffect(() => {
     if (isOpen) setStep("cart");
@@ -378,9 +436,36 @@ export function CartDrawer() {
                     ₹{subtotal.toLocaleString("en-IN")}
                   </span>
                 </div>
-                <p className="font-body text-[11px] text-heer-muted -mt-1">
-                  Taxes & shipping calculated at checkout if applicable.
-                </p>
+
+                {/* ── Free-shipping progress hint ───────────────────── */}
+                {shipQuote && !shipQuote.qualifies_for_free_shipping && shipQuote.amount_to_free_shipping_inr > 0 && (
+                  <div className="bg-heer-cream-alt/70 border border-heer-sand rounded-md px-2.5 py-1.5 -mt-1" data-testid="block-free-shipping-progress">
+                    <p className="font-body text-[11px] text-heer-text leading-snug">
+                      <Truck className="inline w-3 h-3 mr-1 -mt-0.5 text-heer-terra" />
+                      Add <span className="font-semibold text-heer-terra">₹{shipQuote.amount_to_free_shipping_inr.toLocaleString("en-IN")}</span> more for <span className="font-semibold">FREE shipping</span>
+                    </p>
+                    <div className="mt-1 h-1 bg-heer-sand rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-heer-terra transition-all"
+                        style={{
+                          width: `${Math.min(100, Math.round((shipQuote.subtotal_inr / shipQuote.free_shipping_threshold_inr) * 100))}%`,
+                        }}
+                      />
+                    </div>
+                  </div>
+                )}
+                {shipQuote?.qualifies_for_free_shipping && (
+                  <div className="bg-emerald-50 border border-emerald-200 rounded-md px-2.5 py-1.5 -mt-1" data-testid="block-free-shipping-earned">
+                    <p className="font-body text-[11px] text-emerald-700 leading-snug font-medium">
+                      <CheckCircle className="inline w-3 h-3 mr-1 -mt-0.5" /> You've earned FREE shipping!
+                    </p>
+                  </div>
+                )}
+                {!shipQuote && !user && (
+                  <p className="font-body text-[11px] text-heer-muted -mt-1">
+                    Sign in to see shipping cost. Free shipping on orders above a threshold.
+                  </p>
+                )}
                 <Button
                   size="lg"
                   className="w-full gap-2 bg-heer-terra hover:bg-heer-terra-dark text-white"
@@ -517,17 +602,49 @@ export function CartDrawer() {
                 </div>
               )}
 
-              <div className="bg-white border border-heer-sand rounded-lg p-3 space-y-1.5">
+              <div className="bg-white border border-heer-sand rounded-lg p-3 space-y-1.5" data-testid="block-checkout-summary">
                 <div className="flex items-center justify-between font-body text-sm">
                   <span className="text-heer-muted">Items</span>
                   <span className="text-heer-text">{items.length}</span>
                 </div>
-                <div className="flex items-center justify-between font-accent text-base">
-                  <span className="text-heer-text font-medium">Total</span>
-                  <span className="font-heading text-heer-terra font-semibold" data-testid="text-checkout-total">
-                    ₹{subtotal.toLocaleString("en-IN")}
+                <div className="flex items-center justify-between font-body text-sm">
+                  <span className="text-heer-muted">Subtotal</span>
+                  <span className="text-heer-text" data-testid="text-checkout-subtotal">
+                    ₹{(shipQuote?.subtotal_inr ?? subtotal).toLocaleString("en-IN")}
                   </span>
                 </div>
+                <div className="flex items-center justify-between font-body text-sm">
+                  <span className="text-heer-muted inline-flex items-center gap-1">
+                    <Truck className="w-3 h-3" /> Shipping
+                    {shipQuote && shipQuote.weight_grams > 0 && (
+                      <span className="text-[10px] text-heer-muted/70">
+                        ({(shipQuote.weight_grams / 1000).toFixed(2)} kg)
+                      </span>
+                    )}
+                  </span>
+                  {shipQuoteLoading ? (
+                    <Loader2 className="w-3 h-3 animate-spin text-heer-muted" />
+                  ) : shipQuote?.qualifies_for_free_shipping ? (
+                    <span className="text-emerald-600 font-semibold" data-testid="text-checkout-shipping">FREE</span>
+                  ) : shipQuote ? (
+                    <span className="text-heer-text" data-testid="text-checkout-shipping">
+                      ₹{shipQuote.shipping_inr.toLocaleString("en-IN")}
+                    </span>
+                  ) : (
+                    <span className="text-heer-muted text-xs">Calculating…</span>
+                  )}
+                </div>
+                <div className="border-t border-heer-sand pt-1.5 mt-1.5 flex items-center justify-between font-accent text-base">
+                  <span className="text-heer-text font-medium">Total</span>
+                  <span className="font-heading text-heer-terra font-semibold" data-testid="text-checkout-total">
+                    ₹{(shipQuote?.total_inr ?? subtotal).toLocaleString("en-IN")}
+                  </span>
+                </div>
+                {shipQuote && !shipQuote.qualifies_for_free_shipping && shipQuote.amount_to_free_shipping_inr > 0 && (
+                  <p className="font-body text-[11px] text-heer-muted leading-snug pt-1">
+                    Add ₹{shipQuote.amount_to_free_shipping_inr.toLocaleString("en-IN")} more for free shipping.
+                  </p>
+                )}
               </div>
 
               {errorMessage && (
@@ -539,7 +656,7 @@ export function CartDrawer() {
               <div className="flex gap-2">
                 <Button type="button" variant="outline" onClick={() => setStep("cart")} className="flex-1" data-testid="button-checkout-back">Back</Button>
                 <Button type="submit" className="flex-1 bg-heer-terra hover:bg-heer-terra-dark text-white" data-testid="button-pay-now">
-                  Pay ₹{subtotal.toLocaleString("en-IN")}
+                  Pay ₹{(shipQuote?.total_inr ?? subtotal).toLocaleString("en-IN")}
                 </Button>
               </div>
             </SheetFooter>

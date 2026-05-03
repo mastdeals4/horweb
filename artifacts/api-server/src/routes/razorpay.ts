@@ -8,6 +8,7 @@ import {
 } from "../lib/razorpay";
 import { getSupabaseAdmin, isSupabaseAdminConfigured } from "../lib/supabase-admin";
 import { logger } from "../lib/logger";
+import { computeShippingQuote, type ShippingLineWeight } from "../lib/shipping";
 
 const router: IRouter = Router();
 
@@ -162,6 +163,10 @@ interface PricedItem {
   bundle_name: string | null;
   // Stamped on lines that picked a specific size/variant. Null otherwise.
   variant_id: string | null;
+  // Per-unit shipping weight in grams. Variant override → product weight.
+  // Null when neither is set; the shipping module substitutes the
+  // settings.default_weight_grams_fallback at quote time.
+  weight_grams_per_unit: number | null;
 }
 
 async function isShoppingModeOn(): Promise<boolean> {
@@ -185,6 +190,7 @@ type ProductRow = {
   unit: string | null;
   selling_price: number | null;
   is_active: boolean;
+  weight_grams: number | null;
 };
 
 type BundleRow = {
@@ -210,6 +216,7 @@ type VariantRow = {
   name: string | null;
   selling_price: number | null;
   is_active: boolean;
+  weight_grams: number | null;
 };
 
 async function priceCartLines(
@@ -233,7 +240,7 @@ async function priceCartLines(
   if (variantIds.length > 0) {
     const { data: variants, error: vErr } = await sb
       .from("product_variants")
-      .select("id, product_id, name, selling_price, is_active")
+      .select("id, product_id, name, selling_price, is_active, weight_grams")
       .in("id", variantIds);
     if (vErr) throw new Error(`Could not load variants: ${vErr.message}`);
     for (const v of (variants ?? []) as VariantRow[]) variantMap.set(v.id, v);
@@ -244,7 +251,7 @@ async function priceCartLines(
   if (productIds.length > 0) {
     const { data: products, error: prodErr } = await sb
       .from("products")
-      .select("id, name, unit, selling_price, is_active")
+      .select("id, name, unit, selling_price, is_active, weight_grams")
       .in("id", productIds);
     if (prodErr) throw new Error(`Could not load products: ${prodErr.message}`);
     for (const p of (products ?? []) as ProductRow[]) productMap.set(p.id, p);
@@ -300,7 +307,7 @@ async function priceCartLines(
     if (bundleProductIds.length > 0) {
       const { data: bp, error: bpErr } = await sb
         .from("products")
-        .select("id, name, unit, selling_price, is_active")
+        .select("id, name, unit, selling_price, is_active, weight_grams")
         .in("id", bundleProductIds);
       if (bpErr) throw new Error(`Could not load bundle products: ${bpErr.message}`);
       for (const p of (bp ?? []) as ProductRow[]) productMap.set(p.id, p);
@@ -355,6 +362,8 @@ async function priceCartLines(
           bundle_id: null,
           bundle_name: null,
           variant_id: variant.id,
+          // Variant weight wins; falls back to the parent product weight.
+          weight_grams_per_unit: variant.weight_grams ?? product.weight_grams ?? null,
         });
         continue;
       }
@@ -375,6 +384,7 @@ async function priceCartLines(
         bundle_id: null,
         bundle_name: null,
         variant_id: null,
+        weight_grams_per_unit: product.weight_grams ?? null,
       });
     } else if (item.bundle_id) {
       const bundle = bundleMap.get(item.bundle_id)!;
@@ -431,12 +441,27 @@ async function priceCartLines(
           bundle_id: bundle.id,
           bundle_name: bundle.name,
           variant_id: null,
+          weight_grams_per_unit: cp.weight_grams ?? null,
         });
       }
     }
   }
 
   return { priced, bundleNames };
+}
+
+/**
+ * Map already-priced cart lines to the shape the shipping module expects.
+ * Bundles are already expanded into their child product lines by
+ * priceCartLines, so the same total quantity flows through.
+ */
+function shippingLinesFor(priced: PricedItem[]): ShippingLineWeight[] {
+  return priced.map((p) => ({
+    product_id: p.product_id,
+    variant_id: p.variant_id,
+    quantity: p.quantity,
+    weight_grams_per_unit: p.weight_grams_per_unit,
+  }));
 }
 
 function totalOf(priced: PricedItem[]): number {
@@ -490,12 +515,31 @@ router.post("/razorpay/order", requireSupabaseAuth, async (req, res) => {
     return;
   }
 
-  const totalInr = totalOf(priced);
-  const amountPaise = Math.round(totalInr * 100);
-  if (amountPaise <= 0) {
+  const subtotalInr = totalOf(priced);
+  if (subtotalInr <= 0) {
     res.status(400).json({ error: "empty_amount" });
     return;
   }
+
+  // Compute shipping authoritatively on the server. The amount the
+  // customer pays at the Razorpay modal is subtotal + shipping.
+  let shippingQuote;
+  try {
+    shippingQuote = await computeShippingQuote({
+      subtotal: subtotalInr,
+      lines: shippingLinesFor(priced),
+    });
+  } catch (err) {
+    req.log.error({ err }, "Shipping quote failed");
+    res.status(500).json({
+      error: "shipping_quote_failed",
+      message: err instanceof Error ? err.message : "Could not compute shipping.",
+    });
+    return;
+  }
+
+  const totalInr = Math.round((subtotalInr + shippingQuote.shipping_amount) * 100) / 100;
+  const amountPaise = Math.round(totalInr * 100);
 
   try {
     const rzp = getRazorpayClient();
@@ -505,7 +549,12 @@ router.post("/razorpay/order", requireSupabaseAuth, async (req, res) => {
       amount: amountPaise,
       currency: "INR",
       receipt,
-      notes: { source: "heer_website", item_count: String(priced.length) },
+      notes: {
+        source: "heer_website",
+        item_count: String(priced.length),
+        weight_grams: String(shippingQuote.weight_grams),
+        shipping_inr: String(shippingQuote.shipping_amount),
+      },
     });
 
     res.json({
@@ -513,6 +562,11 @@ router.post("/razorpay/order", requireSupabaseAuth, async (req, res) => {
       razorpay_key_id: getRazorpayKeyId(),
       amount_paise: amountPaise,
       amount_inr: totalInr,
+      subtotal_inr: subtotalInr,
+      shipping_inr: shippingQuote.shipping_amount,
+      shipping_weight_grams: shippingQuote.weight_grams,
+      free_shipping_threshold_inr: shippingQuote.free_shipping_threshold,
+      qualifies_for_free_shipping: shippingQuote.qualifies_for_free,
       currency: "INR",
       receipt,
       items: priced,
@@ -609,7 +663,28 @@ router.post("/razorpay/verify", requireSupabaseAuth, async (req, res) => {
     return;
   }
   const subtotal = totalOf(priced);
-  const expectedPaise = Math.round(subtotal * 100);
+
+  // Recompute shipping on verify so a tampered payment can't sneak past
+  // by paying the subtotal alone — the expected total = subtotal + shipping.
+  let verifyShipping;
+  try {
+    verifyShipping = await computeShippingQuote({
+      subtotal,
+      lines: shippingLinesFor(priced),
+    });
+  } catch (err) {
+    req.log.error({ err, razorpay_payment_id }, "Shipping recompute failed on verify");
+    res.status(500).json({
+      error: "shipping_quote_failed",
+      message: err instanceof Error ? err.message : "Could not compute shipping.",
+      razorpay_payment_id,
+    });
+    return;
+  }
+  const shippingAmount = verifyShipping.shipping_amount;
+  const shippingWeight = verifyShipping.weight_grams;
+  const expectedTotal = Math.round((subtotal + shippingAmount) * 100) / 100;
+  const expectedPaise = Math.round(expectedTotal * 100);
 
   try {
     const rzp = getRazorpayClient();
@@ -680,7 +755,7 @@ router.post("/razorpay/verify", requireSupabaseAuth, async (req, res) => {
   }
   const notes = noteLines.join("\n");
 
-  const { data: orderRow, error: orderErr } = await sb
+  let { data: orderRow, error: orderErr } = await sb
     .from("sales_orders")
     .insert({
       so_number: soNumber,
@@ -704,14 +779,62 @@ router.post("/razorpay/verify", requireSupabaseAuth, async (req, res) => {
       status: "confirmed",
       subtotal,
       tax_amount: 0,
-      courier_charges: 0,
+      // Weight-based shipping computed at quote time and re-validated
+      // here. courier_charges holds the INR fee; shipping_weight_grams
+      // is the parcel weight stamp for fulfilment.
+      courier_charges: shippingAmount,
+      shipping_weight_grams: shippingWeight,
       discount_amount: 0,
-      total_amount: subtotal,
+      total_amount: expectedTotal,
       notes,
       is_b2b: false,
-    })
+    } as Record<string, unknown>)
     .select("id, so_number")
     .single();
+
+  // The shipping_weight_grams column is added by supabase/shipping.sql.
+  // Until that migration runs the insert above fails — but the customer
+  // has already been charged, so we MUST persist the order. Detect the
+  // missing-column error (Postgres 42703) and retry without it. The
+  // shipping fee still lands in courier_charges, just without the
+  // weight stamp.
+  if (orderErr && /column.*shipping_weight_grams.*does not exist|42703/i.test(orderErr.message)) {
+    req.log.warn(
+      { razorpay_payment_id },
+      "sales_orders.shipping_weight_grams missing — retrying insert without weight stamp. Run supabase/shipping.sql.",
+    );
+    const retry = await sb
+      .from("sales_orders")
+      .insert({
+        so_number: soNumber,
+        customer_id: customerId,
+        customer_name: customerName,
+        customer_phone: customer.phone,
+        customer_address: customer.address ?? null,
+        customer_city: customer.city ?? null,
+        customer_state: customer.state ?? null,
+        customer_pincode: customer.pincode ?? null,
+        ship_to_name: ship_to?.name ?? null,
+        ship_to_phone: ship_to?.phone ?? null,
+        ship_to_address1: ship_to?.address ?? null,
+        ship_to_city: ship_to?.city ?? null,
+        ship_to_state: ship_to?.state ?? null,
+        ship_to_pin: ship_to?.pincode ?? null,
+        so_date: today.toISOString().slice(0, 10),
+        status: "confirmed",
+        subtotal,
+        tax_amount: 0,
+        courier_charges: shippingAmount,
+        discount_amount: 0,
+        total_amount: expectedTotal,
+        notes,
+        is_b2b: false,
+      })
+      .select("id, so_number")
+      .single();
+    orderRow = retry.data;
+    orderErr = retry.error;
+  }
 
   if (orderErr || !orderRow) {
     req.log.error(
