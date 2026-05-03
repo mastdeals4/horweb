@@ -199,6 +199,32 @@
   background-size: 200px 200px;
 }
 
+/* ── Celestial / cosmic motif (sun, crescent moon, scattered stars) ──
+   Hand-drawn vastu/astrology vibe — uses warm gold + terracotta tones at
+   very low opacity so it sits behind page content as ambient texture. */
+.bg-celestial {
+  background-image: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='480' viewBox='0 0 480 480'%3E%3Cg fill='none' stroke='%23C49B5C' stroke-width='1.1' opacity='0.55'%3E%3Ccircle cx='90' cy='90' r='22'/%3E%3Cg stroke-linecap='round'%3E%3Cline x1='90' y1='52' x2='90' y2='62'/%3E%3Cline x1='90' y1='118' x2='90' y2='128'/%3E%3Cline x1='52' y1='90' x2='62' y2='90'/%3E%3Cline x1='118' y1='90' x2='128' y2='90'/%3E%3Cline x1='62' y1='62' x2='69' y2='69'/%3E%3Cline x1='111' y1='111' x2='118' y2='118'/%3E%3Cline x1='62' y1='118' x2='69' y2='111'/%3E%3Cline x1='111' y1='69' x2='118' y2='62'/%3E%3C/g%3E%3C/g%3E%3Cg fill='none' stroke='%23B8835A' stroke-width='1.1' opacity='0.5'%3E%3Cpath d='M 380 360 a 26 26 0 1 1 -22 -25 a 22 22 0 1 0 22 25 z'/%3E%3C/g%3E%3Cg fill='%23C05C32' opacity='0.32'%3E%3Cpath d='M 240 60 l 1.6 4.4 l 4.4 1.6 l -4.4 1.6 l -1.6 4.4 l -1.6 -4.4 l -4.4 -1.6 l 4.4 -1.6 z'/%3E%3Cpath d='M 410 140 l 1.4 3.8 l 3.8 1.4 l -3.8 1.4 l -1.4 3.8 l -1.4 -3.8 l -3.8 -1.4 l 3.8 -1.4 z'/%3E%3Cpath d='M 60 250 l 1.4 3.8 l 3.8 1.4 l -3.8 1.4 l -1.4 3.8 l -1.4 -3.8 l -3.8 -1.4 l 3.8 -1.4 z'/%3E%3Cpath d='M 200 410 l 1.2 3.4 l 3.4 1.2 l -3.4 1.2 l -1.2 3.4 l -1.2 -3.4 l -3.4 -1.2 l 3.4 -1.2 z'/%3E%3Cpath d='M 340 220 l 1.2 3.2 l 3.2 1.2 l -3.2 1.2 l -1.2 3.2 l -1.2 -3.2 l -3.2 -1.2 l 3.2 -1.2 z'/%3E%3Cpath d='M 130 380 l 1 2.8 l 2.8 1 l -2.8 1 l -1 2.8 l -1 -2.8 l -2.8 -1 l 2.8 -1 z'/%3E%3C/g%3E%3Cg fill='none' stroke='%23C05C32' stroke-width='0.7' opacity='0.35'%3E%3Ccircle cx='240' cy='240' r='90' stroke-dasharray='2 5'/%3E%3Ccircle cx='240' cy='240' r='130' stroke-dasharray='1 7'/%3E%3C/g%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 480px 480px;
+}
+
+/* Sits behind <body> children as a fixed, ultra-faint cosmic wash —
+   gives every page a subtle astrology vibe without competing with content. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.18;
+  background-image: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='560' height='560' viewBox='0 0 560 560'%3E%3Cg fill='none' stroke='%23C49B5C' stroke-width='1' opacity='0.7'%3E%3Ccircle cx='110' cy='110' r='26'/%3E%3Cg stroke-linecap='round'%3E%3Cline x1='110' y1='66' x2='110' y2='78'/%3E%3Cline x1='110' y1='142' x2='110' y2='154'/%3E%3Cline x1='66' y1='110' x2='78' y2='110'/%3E%3Cline x1='142' y1='110' x2='154' y2='110'/%3E%3Cline x1='78' y1='78' x2='86' y2='86'/%3E%3Cline x1='134' y1='134' x2='142' y2='142'/%3E%3Cline x1='78' y1='142' x2='86' y2='134'/%3E%3Cline x1='134' y1='86' x2='142' y2='78'/%3E%3C/g%3E%3C/g%3E%3Cg fill='none' stroke='%23B8835A' stroke-width='1' opacity='0.65'%3E%3Cpath d='M 450 430 a 30 30 0 1 1 -25 -29 a 25 25 0 1 0 25 29 z'/%3E%3C/g%3E%3Cg fill='%23C05C32' opacity='0.4'%3E%3Cpath d='M 280 70 l 1.8 5 l 5 1.8 l -5 1.8 l -1.8 5 l -1.8 -5 l -5 -1.8 l 5 -1.8 z'/%3E%3Cpath d='M 480 170 l 1.4 4 l 4 1.4 l -4 1.4 l -1.4 4 l -1.4 -4 l -4 -1.4 l 4 -1.4 z'/%3E%3Cpath d='M 70 300 l 1.4 4 l 4 1.4 l -4 1.4 l -1.4 4 l -1.4 -4 l -4 -1.4 l 4 -1.4 z'/%3E%3Cpath d='M 240 480 l 1.2 3.4 l 3.4 1.2 l -3.4 1.2 l -1.2 3.4 l -1.2 -3.4 l -3.4 -1.2 l 3.4 -1.2 z'/%3E%3Cpath d='M 400 270 l 1.2 3.4 l 3.4 1.2 l -3.4 1.2 l -1.2 3.4 l -1.2 -3.4 l -3.4 -1.2 l 3.4 -1.2 z'/%3E%3Cpath d='M 150 440 l 1 3 l 3 1 l -3 1 l -1 3 l -1 -3 l -3 -1 l 3 -1 z'/%3E%3C/g%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 560px 560px;
+}
+
+/* Make sure interactive content always sits above the body wash. */
+body > * { position: relative; z-index: 1; }
+
 .bg-compass {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300' viewBox='0 0 300 300'%3E%3Ccircle cx='150' cy='150' r='140' fill='none' stroke='%23C05C32' stroke-width='0.8' opacity='0.12'/%3E%3Ccircle cx='150' cy='150' r='110' fill='none' stroke='%23B8835A' stroke-width='0.6' stroke-dasharray='3 5' opacity='0.1'/%3E%3Ccircle cx='150' cy='150' r='80' fill='none' stroke='%23C05C32' stroke-width='0.5' opacity='0.1'/%3E%3Cpolygon points='150,20 158,140 150,155 142,140' fill='%23C05C32' opacity='0.15'/%3E%3Cpolygon points='150,280 142,160 150,145 158,160' fill='%237A6153' opacity='0.1'/%3E%3Cpolygon points='20,150 140,142 155,150 140,158' fill='%237A6153' opacity='0.1'/%3E%3Cpolygon points='280,150 160,158 145,150 160,142' fill='%23C05C32' opacity='0.15'/%3E%3Ccircle cx='150' cy='150' r='8' fill='%23C05C32' opacity='0.2'/%3E%3C/svg%3E");
   background-repeat: no-repeat;

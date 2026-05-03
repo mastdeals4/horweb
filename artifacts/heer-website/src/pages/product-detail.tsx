@@ -317,12 +317,16 @@ export default function ProductDetailPage() {
     return (
       <Layout>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-          <div className="grid md:grid-cols-2 gap-8">
-            <div className="aspect-square bg-heer-stone rounded-2xl animate-pulse" />
-            <div className="space-y-4">
+          <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] gap-8 lg:gap-14">
+            <div className="lg:max-w-[460px]">
+              <div className="aspect-[4/5] bg-heer-stone rounded-2xl animate-pulse" />
+            </div>
+            <div className="space-y-4 animate-pulse">
               <div className="h-6 bg-heer-stone rounded w-1/3" />
               <div className="h-10 bg-heer-stone rounded w-3/4" />
               <div className="h-4 bg-heer-stone rounded w-1/2" />
+              <div className="h-24 bg-heer-stone rounded w-full mt-4" />
+              <div className="h-12 bg-heer-stone rounded w-full" />
             </div>
           </div>
         </div>
@@ -367,8 +371,11 @@ export default function ProductDetailPage() {
 
   return (
     <Layout>
-      <div className="bg-heer-cream min-h-screen">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <div className="min-h-screen relative overflow-hidden">
+        {/* Soft celestial backdrop — sun & moon motifs for a Vastu/astrology vibe */}
+        <div className="absolute inset-0 bg-celestial opacity-[0.22] pointer-events-none" aria-hidden="true" />
+        <div className="absolute inset-0 bg-gradient-to-b from-heer-cream via-heer-cream/85 to-heer-cream pointer-events-none" aria-hidden="true" />
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
 
           {/* Breadcrumb */}
           <nav className="flex items-center gap-1.5 mb-5 font-body text-xs text-heer-muted">
@@ -393,15 +400,16 @@ export default function ProductDetailPage() {
             <ArrowLeft className="w-3.5 h-3.5" /> Back
           </button>
 
-          {/* Main Layout */}
-          <div className="grid lg:grid-cols-2 gap-8 lg:gap-12 mb-10">
+          {/* Main Layout — image kept compact (max-w on desktop) so it
+              reads as an editorial product portrait, not a hero billboard. */}
+          <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] gap-8 lg:gap-14 mb-10 items-start">
 
             {/* ── LEFT: Image gallery ─────────────────────────────────── */}
-            <div className="space-y-3">
-              {/* Main image */}
-              <div className="relative bg-white rounded-2xl border border-heer-sand overflow-hidden shadow-sm" data-testid="product-image-container">
+            <div className="space-y-3 lg:sticky lg:top-24 lg:max-w-[460px]">
+              {/* Main image — softer, contained framing */}
+              <div className="relative bg-gradient-to-br from-white via-heer-cream-alt/40 to-heer-stone/30 rounded-2xl border border-heer-sand/70 overflow-hidden shadow-[0_4px_20px_rgba(192,92,50,0.06)]" data-testid="product-image-container">
                 <div
-                  className="aspect-square overflow-hidden cursor-zoom-in relative touch-pan-y"
+                  className="aspect-[4/5] overflow-hidden cursor-zoom-in relative touch-pan-y"
                   onMouseEnter={() => setZoomActive(true)}
                   onMouseLeave={() => setZoomActive(false)}
                   onClick={() => {
@@ -449,7 +457,7 @@ export default function ProductDetailPage() {
                     <img
                       src={gallery[activeImageIdx]?.url ?? gallery[0].url}
                       alt={gallery[activeImageIdx]?.alt_text ?? product.name}
-                      className={`w-full h-full object-cover transition-transform duration-500 ${zoomActive ? "scale-110" : "scale-100"}`}
+                      className={`w-full h-full object-contain p-6 transition-transform duration-500 ${zoomActive ? "scale-105" : "scale-100"}`}
                       draggable={false}
                       data-testid="img-product"
                     />
@@ -609,14 +617,13 @@ export default function ProductDetailPage() {
                 )}
               </div>
 
-              {/* CTAs */}
-              <div className="space-y-2.5" data-testid="block-cta">
-                {/* Shopping Mode ON + price available → Add to Cart / Buy Now */}
+              {/* CTAs — single primary action, slim secondary, quiet help row */}
+              <div className="space-y-3" data-testid="block-cta">
+                {/* Shopping Mode ON + price available → primary Add to Cart, slim Buy Now */}
                 {isShoppingMode && hasPrice && !isB2B && (
-                  <div className="grid grid-cols-2 gap-2.5">
+                  <>
                     <Button
                       size="lg"
-                      variant="outline"
                       onClick={() => {
                         addItem({
                           kind: "product",
@@ -630,14 +637,14 @@ export default function ProductDetailPage() {
                         setAddedFlash(true);
                         setTimeout(() => setAddedFlash(false), 1500);
                       }}
-                      className="gap-2 border-heer-terra/40 text-heer-terra hover:bg-heer-terra/5 font-accent text-sm"
+                      className="w-full h-12 gap-2 bg-heer-terra hover:bg-heer-terra-dark text-white font-accent text-sm tracking-wide shadow-[0_6px_18px_rgba(192,92,50,0.25)]"
                       data-testid="button-add-to-cart"
                     >
                       <ShoppingCart className="w-4 h-4" />
-                      {addedFlash ? "Added!" : "Add to Cart"}
+                      {addedFlash ? "Added to Cart" : "Add to Cart"}
                     </Button>
-                    <Button
-                      size="lg"
+                    <button
+                      type="button"
                       onClick={() => {
                         addItem({
                           kind: "product",
@@ -650,57 +657,35 @@ export default function ProductDetailPage() {
                         });
                         openCart();
                       }}
-                      className="gap-2 bg-heer-terra hover:bg-heer-terra-dark text-white font-accent text-sm shadow-md shadow-orange-500/20"
+                      className="w-full h-10 inline-flex items-center justify-center gap-1.5 rounded-md border border-heer-terra/30 text-heer-terra font-accent text-xs tracking-wide hover:bg-heer-terra/5 transition-colors"
                       data-testid="button-buy-now"
                     >
-                      <Zap className="w-4 h-4" />
-                      Buy Now
-                    </Button>
-                  </div>
+                      <Zap className="w-3.5 h-3.5" /> Buy Now
+                    </button>
+                  </>
                 )}
 
-                {/* Inquiry + WhatsApp — always shown */}
-                <div className="grid grid-cols-2 gap-2.5">
-                  <Button
-                    size="lg"
-                    variant="outline"
+                {/* Quiet help row — text links, not loud buttons. */}
+                <div className="flex items-center justify-center gap-4 pt-1 text-xs font-accent text-heer-muted">
+                  <button
+                    type="button"
                     onClick={() => setInquiryOpen(true)}
-                    className="gap-2 border-heer-terra/30 text-heer-terra hover:bg-heer-terra/5 font-accent text-sm"
+                    className="inline-flex items-center gap-1.5 hover:text-heer-terra transition-colors"
                     data-testid="button-send-inquiry"
                   >
-                    <MessageCircle className="w-4 h-4" />
-                    Send Inquiry
-                  </Button>
-                  <Button
-                    size="lg"
-                    asChild
-                    className="gap-2 bg-[#25D366] hover:bg-[#20bd5a] text-white font-accent text-sm shadow-md shadow-green-500/20"
+                    <MessageCircle className="w-3.5 h-3.5" /> Send Inquiry
+                  </button>
+                  <span className="w-px h-3 bg-heer-sand" aria-hidden="true" />
+                  <a
+                    href={`https://wa.me/918275267680?text=${encodeURIComponent(whatsappProductText)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 hover:text-[#25D366] transition-colors"
                     data-testid="button-whatsapp-product"
                   >
-                    <a
-                      href={`https://wa.me/918275267680?text=${encodeURIComponent(whatsappProductText)}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      <Phone className="w-4 h-4" />
-                      WhatsApp
-                    </a>
-                  </Button>
+                    <Phone className="w-3.5 h-3.5" /> Chat on WhatsApp
+                  </a>
                 </div>
-              </div>
-
-              {/* Trust strip */}
-              <div className="grid grid-cols-3 gap-2 pt-2">
-                {[
-                  { icon: <Shield className="w-4 h-4" />, label: "100% Authentic" },
-                  { icon: <Truck className="w-4 h-4" />, label: "Pan-India Shipping" },
-                  { icon: <Headphones className="w-4 h-4" />, label: "Expert Support" },
-                ].map((t) => (
-                  <div key={t.label} className="flex flex-col items-center text-center gap-1.5 py-3 px-2 bg-white border border-heer-sand rounded-xl">
-                    <span className="text-heer-terra">{t.icon}</span>
-                    <span className="font-accent text-[10px] text-heer-text/80 font-medium leading-tight">{t.label}</span>
-                  </div>
-                ))}
               </div>
 
               {/* Tabs */}
