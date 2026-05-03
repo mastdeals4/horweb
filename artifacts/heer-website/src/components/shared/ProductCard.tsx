@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { MessageCircle, ShoppingCart, ArrowRight, Package, MapPin, Heart } from "lucide-react";
+import { MessageCircle, ShoppingCart, ArrowRight, Package, MapPin, Heart, Plus, Check } from "lucide-react";
 import { useShoppingMode } from "@/context/ShoppingModeContext";
 import { useAuth } from "@/context/AuthContext";
 import { useWishlist } from "@/context/WishlistContext";
+import { useCart } from "@/context/CartContext";
 import { InquiryModal } from "./InquiryModal";
 import { cn } from "@/lib/utils";
 
@@ -46,7 +47,17 @@ export function ProductCard({
   const { isShoppingMode } = useShoppingMode();
   const { profile } = useAuth();
   const { has: inWishlist, toggle: toggleWishlist } = useWishlist();
+  const { addItem, openCart } = useCart();
   const [inquiryOpen, setInquiryOpen] = useState(false);
+  // Brief "Added ✓" confirmation state on the quick-add tile so the
+  // customer gets visible feedback without yanking the cart drawer open
+  // every time. Resets after 1.4s.
+  const [justAdded, setJustAdded] = useState(false);
+  useEffect(() => {
+    if (!justAdded) return;
+    const t = window.setTimeout(() => setJustAdded(false), 1400);
+    return () => window.clearTimeout(t);
+  }, [justAdded]);
 
   const isB2B = profile?.category === "B2B";
   const showB2BDiscount =
@@ -66,6 +77,28 @@ export function ProductCard({
     !outOfStock && typeof stockQuantity === "number" && stockQuantity > 0 && stockQuantity <= 5;
   const wished = inWishlist(id);
 
+  // Quick-add eligibility: only when we can confidently price the line
+  // without opening the product page. Variants need size/option choice;
+  // out-of-stock and price-on-request need the PDP. Inquiry-only mode
+  // (isShoppingMode=false) hides the cart entirely.
+  const canQuickAdd = isShoppingMode && hasPrice && !outOfStock && !hasVariants;
+
+  function handleQuickAdd(e: React.MouseEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!canQuickAdd) return;
+    addItem({
+      kind: "product",
+      id,
+      name,
+      slug,
+      imageUrl: imageUrl ?? null,
+      unit: null,
+      unitPrice: price!,
+    });
+    setJustAdded(true);
+  }
+
   return (
     <>
       <div
@@ -84,7 +117,7 @@ export function ProductCard({
             toggleWishlist({ productId: id, name, slug, imageUrl: imageUrl ?? null, category: category ?? null, sellingPrice: sellingPrice ?? null });
           }}
           className={cn(
-            "absolute top-2 right-2 z-10 w-8 h-8 rounded-full flex items-center justify-center backdrop-blur-sm shadow-sm transition-colors",
+            "absolute top-2 right-2 z-10 w-9 h-9 rounded-full flex items-center justify-center backdrop-blur-sm shadow-sm transition-colors",
             wished
               ? "bg-heer-terra text-white"
               : "bg-white/85 text-heer-muted hover:text-heer-terra hover:bg-white",
@@ -230,22 +263,62 @@ export function ProductCard({
             </p>
           )}
 
-          {/* CTA row */}
+          {/* CTA row.
+              • Quick-add eligible → big "Add" button (primary on mobile, the
+                fastest path to a full cart) + small "View" tile.
+              • Variants / out-of-stock / inquiry-mode → keep the original
+                Inquire + View pair.
+              The Add button has its own pressed-state ("Added ✓") and a
+              "Cart" link that opens the drawer when tapped on the tick,
+              so a hesitant customer can confirm without leaving the grid. */}
           <div className="mt-auto pt-2 flex gap-1.5">
-            <button
-              onClick={() => setInquiryOpen(true)}
-              className="flex-1 flex items-center justify-center gap-1 py-1.5 rounded-lg border border-heer-terra/25 text-heer-terra font-accent text-[11px] font-medium hover:bg-heer-terra/5 transition-colors"
-              data-testid={`button-inquiry-${id}`}
-            >
-              <MessageCircle className="w-3 h-3" /> Inquire
-            </button>
-            <Link
-              to={`/products/${slug}`}
-              className="flex-1 flex items-center justify-center gap-1 py-1.5 rounded-lg bg-heer-terra/8 text-heer-terra font-accent text-[11px] font-medium hover:bg-heer-terra/15 transition-colors"
-              data-testid={`button-view-${id}`}
-            >
-              {isShoppingMode ? <><ShoppingCart className="w-3 h-3" /> View</> : <>View <ArrowRight className="w-3 h-3" /></>}
-            </Link>
+            {canQuickAdd ? (
+              <>
+                <button
+                  type="button"
+                  onClick={justAdded ? () => openCart() : handleQuickAdd}
+                  className={cn(
+                    "flex-[2] flex items-center justify-center gap-1 px-2 rounded-lg font-accent text-[12px] font-semibold transition-colors min-h-[44px]",
+                    justAdded
+                      ? "bg-emerald-600 text-white hover:bg-emerald-700"
+                      : "bg-heer-terra text-white hover:bg-heer-terra-dark active:scale-[0.98]",
+                  )}
+                  data-testid={`button-quick-add-${id}`}
+                  aria-label={justAdded ? "Open cart" : `Add ${name} to cart`}
+                >
+                  {justAdded ? (
+                    <><Check className="w-3.5 h-3.5" /> View Cart</>
+                  ) : (
+                    <><Plus className="w-3.5 h-3.5" /> Add</>
+                  )}
+                </button>
+                <Link
+                  to={`/products/${slug}`}
+                  className="flex-1 flex items-center justify-center gap-1 px-2 rounded-lg border border-heer-terra/25 text-heer-terra font-accent text-[11px] font-medium hover:bg-heer-terra/5 transition-colors min-h-[44px]"
+                  data-testid={`button-view-${id}`}
+                  aria-label={`View ${name} details`}
+                >
+                  View
+                </Link>
+              </>
+            ) : (
+              <>
+                <button
+                  onClick={() => setInquiryOpen(true)}
+                  className="flex-1 flex items-center justify-center gap-1 px-2 rounded-lg border border-heer-terra/25 text-heer-terra font-accent text-[11px] font-medium hover:bg-heer-terra/5 transition-colors min-h-[44px]"
+                  data-testid={`button-inquiry-${id}`}
+                >
+                  <MessageCircle className="w-3 h-3" /> Inquire
+                </button>
+                <Link
+                  to={`/products/${slug}`}
+                  className="flex-1 flex items-center justify-center gap-1 px-2 rounded-lg bg-heer-terra/8 text-heer-terra font-accent text-[11px] font-medium hover:bg-heer-terra/15 transition-colors min-h-[44px]"
+                  data-testid={`button-view-${id}`}
+                >
+                  {isShoppingMode ? <><ShoppingCart className="w-3 h-3" /> View</> : <>View <ArrowRight className="w-3 h-3" /></>}
+                </Link>
+              </>
+            )}
           </div>
         </div>
       </div>

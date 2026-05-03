@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Navbar } from "./Navbar";
 import { Footer } from "./Footer";
+import { MobileTabBar } from "./MobileTabBar";
 import { WhatsAppButton } from "@/components/shared/WhatsAppButton";
 import { supabase } from "@/lib/supabase";
 import { SITE_NAME, SITE_DESCRIPTION, SITE_ORIGIN, OG_IMAGE_PATH, SOCIAL, BUSINESS_PROFILE } from "@/lib/site-meta";
@@ -169,8 +170,12 @@ export function Layout({ children, hideFooter = false }: LayoutProps) {
     <div className="min-h-screen bg-heer-cream flex flex-col">
       <SiteJsonLd />
       <Navbar />
-      <main className="flex-1">{children}</main>
+      {/* Bottom padding on mobile reserves space for the fixed
+          MobileTabBar (h-14 + iOS safe-area inset) so the last row of
+          page content isn't hidden behind it. Desktop is untouched. */}
+      <main className="flex-1 pb-[calc(56px+env(safe-area-inset-bottom))] md:pb-0">{children}</main>
       {!hideFooter && <Footer />}
+      <MobileTabBar />
       <WhatsAppButton />
     </div>
   );

@@ -623,17 +623,17 @@ export default function ProductsPage() {
           {/* Product Grid */}
           <div className="flex-1 min-w-0">
             {loading ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-                {[1, 2, 3, 4, 5, 6].map((i) => (
+              <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
                   <div
                     key={i}
-                    className="bg-white rounded-2xl border border-heer-lavender-dark animate-pulse"
+                    className="bg-white rounded-xl border border-heer-sand/80 animate-pulse"
                     data-testid={`skeleton-product-${i}`}
                   >
-                    <div className="aspect-square bg-heer-lavender/40 rounded-t-2xl" />
-                    <div className="p-4 space-y-2">
-                      <div className="h-4 bg-heer-lavender/40 rounded w-3/4" />
-                      <div className="h-3 bg-heer-lavender/40 rounded w-1/2" />
+                    <div className="aspect-square bg-heer-sand/30 rounded-t-xl" />
+                    <div className="p-3 space-y-2">
+                      <div className="h-3 bg-heer-sand/40 rounded w-3/4" />
+                      <div className="h-3 bg-heer-sand/40 rounded w-1/2" />
                     </div>
                   </div>
                 ))}
