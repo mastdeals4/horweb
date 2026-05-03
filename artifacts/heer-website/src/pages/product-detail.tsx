@@ -686,14 +686,14 @@ export default function ProductDetailPage() {
                 {isShoppingMode && hasPrice ? (
                   <>
                     <p className="font-accent text-[10px] uppercase tracking-wider text-heer-muted mb-1">{isB2B ? "B2B Rate" : "Price"}</p>
-                    <div className="flex items-baseline gap-2 mb-1 flex-wrap">
-                      <span className="font-heading text-3xl text-heer-terra font-bold" data-testid="text-price">
+                    <div className="flex items-baseline gap-2.5 mb-1 flex-wrap">
+                      <span className="font-accent text-4xl text-heer-terra font-semibold tracking-tight tabular-nums" data-testid="text-price">
                         ₹{displayPrice!.toLocaleString("en-IN")}
                       </span>
                       {showB2BDiscount && (
                         <>
                           <span
-                            className="font-body text-base text-heer-muted line-through"
+                            className="font-accent text-lg text-heer-muted line-through tabular-nums"
                             data-testid="text-mrp"
                           >
                             ₹{product.selling_price!.toLocaleString("en-IN")}
@@ -703,7 +703,6 @@ export default function ProductDetailPage() {
                           </span>
                         </>
                       )}
-                      <span className="font-body text-xs text-heer-muted">incl. of all taxes</span>
                     </div>
                   </>
                 ) : (
