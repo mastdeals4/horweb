@@ -59,6 +59,7 @@ interface ProductDetail {
   specs: Record<string, unknown> | null;
   tags: string[] | null;
   selling_price: number | null;
+  stock_quantity: number | null;
   category: string | null;
   sub_category: string | null;
   unit: string | null;
@@ -355,7 +356,7 @@ export default function ProductDetailPage() {
           id, slug, tagline, vastu_direction, vastu_benefit,
           placement_note, where_to_use, expected_results, is_published,
           products!inner(id, name, description, short_description, specs, tags,
-                         selling_price, category, sub_category, unit, image_url, is_active, show_on_website)
+                         selling_price, stock_quantity, category, sub_category, unit, image_url, is_active, show_on_website)
         `)
         .eq("slug", slug!)
         .eq("products.is_active", true)
@@ -379,7 +380,7 @@ export default function ProductDetailPage() {
         const { data: directProduct } = await supabase
           .from("products")
           .select(`id, name, description, short_description, specs, tags,
-                   selling_price, category, sub_category, unit, image_url, is_active, show_on_website`)
+                   selling_price, stock_quantity, category, sub_category, unit, image_url, is_active, show_on_website`)
           .eq("id", slug!)
           .eq("is_active", true)
           .eq("show_on_website", true)
@@ -391,7 +392,8 @@ export default function ProductDetailPage() {
             short_description: string | null;
             specs: Record<string, unknown> | null;
             tags: string[] | null;
-            selling_price: number | null; category: string | null;
+            selling_price: number | null; stock_quantity: number | null;
+            category: string | null;
             sub_category: string | null;
             unit: string | null; image_url: string | null; is_active: boolean;
           };
@@ -428,7 +430,8 @@ export default function ProductDetailPage() {
           short_description: string | null;
           specs: Record<string, unknown> | null;
           tags: string[] | null;
-          selling_price: number | null; category: string | null;
+          selling_price: number | null; stock_quantity: number | null;
+          category: string | null;
           sub_category: string | null;
           unit: string | null; image_url: string | null; is_active: boolean;
           show_on_website: boolean;
@@ -1004,6 +1007,22 @@ export default function ProductDetailPage() {
                         >
                           Out of Stock
                         </span>
+                      ) : typeof variantStock === "number" && variantStock > 0 && variantStock <= 5 ? (
+                        <span
+                          className="inline-flex items-center gap-1.5 font-accent text-[10px] uppercase tracking-wider bg-amber-500 text-white px-2.5 py-0.5 rounded-full font-semibold shadow-sm"
+                          data-testid="badge-stock"
+                        >
+                          <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+                          Hurry — only {variantStock} left
+                        </span>
+                      ) : typeof product.stock_quantity === "number" && product.stock_quantity > 0 && product.stock_quantity <= 5 && !hasVariants ? (
+                        <span
+                          className="inline-flex items-center gap-1.5 font-accent text-[10px] uppercase tracking-wider bg-amber-500 text-white px-2.5 py-0.5 rounded-full font-semibold shadow-sm"
+                          data-testid="badge-stock"
+                        >
+                          <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+                          Hurry — only {product.stock_quantity} left
+                        </span>
                       ) : (
                         <span
                           className="inline-flex items-center gap-1 font-accent text-[10px] uppercase tracking-wider bg-heer-green/15 text-heer-green px-2 py-0.5 rounded-full font-semibold"
@@ -1269,6 +1288,9 @@ export default function ProductDetailPage() {
             </section>
           )}
 
+          {/* Spacer so mobile sticky CTA never covers the last section */}
+          <div className="h-20 lg:hidden" aria-hidden="true" />
+
           {/* Related products */}
           {related.length > 0 && (
             <section className="mb-6" data-testid="section-related">
@@ -1301,6 +1323,57 @@ export default function ProductDetailPage() {
           )}
         </div>
       </div>
+
+      {/* ── Mobile sticky Add-to-Cart bar ──────────────────────────────
+          Only shown on mobile, only when shopping mode is on, the product
+          has a real price, and the buyer isn't B2B (B2B uses inquiry flow). */}
+      {isShoppingMode && hasPrice && !isB2B && (() => {
+        const stickyDisabled = variantOutOfStock || (hasVariants && !selectedVariant);
+        const stickyCartPayload = {
+          kind: "product" as const,
+          id: product.id,
+          name: product.name,
+          imageUrl: cartImageUrl,
+          unit: product.unit,
+          unitPrice: displayPrice!,
+          slug: meta?.slug ?? product.id,
+          ...(selectedVariant
+            ? {
+                variantId: selectedVariant.id,
+                variantName: selectedVariant.name?.trim() || undefined,
+              }
+            : {}),
+        };
+        return (
+          <div
+            className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-heer-sand shadow-[0_-4px_20px_rgba(0,0,0,0.08)] px-4 py-2.5 flex items-center gap-3"
+            data-testid="mobile-sticky-cta"
+          >
+            <div className="flex-1 min-w-0">
+              <p className="font-accent text-[9px] uppercase tracking-wider text-heer-muted leading-none">
+                {selectedVariant?.name ? selectedVariant.name : isB2B ? "B2B Price" : "Price"}
+              </p>
+              <p className="font-heading text-lg text-heer-text font-semibold leading-tight truncate">
+                ₹{Math.round(displayPrice!).toLocaleString("en-IN")}
+                {product.unit && <span className="font-body text-xs text-heer-muted ml-1">/{product.unit}</span>}
+              </p>
+            </div>
+            <Button
+              size="sm"
+              disabled={stickyDisabled}
+              onClick={() => {
+                addItem(stickyCartPayload);
+                openCart();
+              }}
+              className="h-11 px-4 gap-1.5 bg-heer-terra hover:bg-heer-terra-dark text-white font-accent text-xs tracking-wide shrink-0 disabled:opacity-50"
+              data-testid="button-mobile-sticky-add"
+            >
+              <ShoppingCart className="w-4 h-4" />
+              {stickyDisabled ? (variantOutOfStock ? "Out of Stock" : "Pick a size") : "Add to Cart"}
+            </Button>
+          </div>
+        );
+      })()}
 
       <InquiryModal
         open={inquiryOpen}

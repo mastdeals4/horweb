@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Minus, Plus, Trash2, ShoppingBag, ArrowRight, Package, ShieldCheck, Loader2, CheckCircle, AlertTriangle, Tag, ChevronDown, ChevronUp } from "lucide-react";
+import { Minus, Plus, Trash2, ShoppingBag, ArrowRight, Package, ShieldCheck, Loader2, CheckCircle, AlertTriangle, Tag, ChevronDown, ChevronUp, MapPin, Truck } from "lucide-react";
 import { useCart } from "@/context/CartContext";
 import { useAuth } from "@/context/AuthContext";
 import { useShoppingMode } from "@/context/ShoppingModeContext";
@@ -33,6 +33,17 @@ export function CartDrawer() {
   const [city, setCity] = useState("");
   const [state, setState] = useState("");
   const [pincode, setPincode] = useState("");
+
+  // ── Ship-to-different-address (mirrors the B2B sales-order flow in
+  //    the ERP, where ship_to_* fields override customer_* on delivery).
+  const [shipToDifferent, setShipToDifferent] = useState(false);
+  const [shipName, setShipName] = useState("");
+  const [shipPhone, setShipPhone] = useState("");
+  const [shipAddress, setShipAddress] = useState("");
+  const [shipCity, setShipCity] = useState("");
+  const [shipState, setShipState] = useState("");
+  const [shipPincode, setShipPincode] = useState("");
+
   const [errorMessage, setErrorMessage] = useState("");
   const [result, setResult] = useState<CheckoutResult | null>(null);
   const [expandedBundles, setExpandedBundles] = useState<Record<string, boolean>>({});
@@ -68,7 +79,14 @@ export function CartDrawer() {
     setErrorMessage("");
 
     if (!name.trim() || !email.trim() || !phone.trim() || !address.trim() || !city.trim() || !state.trim() || !pincode.trim()) {
-      setErrorMessage("Please complete all delivery fields before paying.");
+      setErrorMessage("Please complete all billing fields before paying.");
+      return;
+    }
+    if (
+      shipToDifferent &&
+      (!shipName.trim() || !shipPhone.trim() || !shipAddress.trim() || !shipCity.trim() || !shipState.trim() || !shipPincode.trim())
+    ) {
+      setErrorMessage("Please complete the shipping address or untick \"Ship to a different address\".");
       return;
     }
     if (items.length === 0) {
@@ -153,6 +171,16 @@ export function CartDrawer() {
                   razorpay_signature: resp.razorpay_signature,
                   items: apiItems,
                   customer: { name, phone, address, city, state, pincode },
+                  ship_to: shipToDifferent
+                    ? {
+                        name: shipName,
+                        phone: shipPhone,
+                        address: shipAddress,
+                        city: shipCity,
+                        state: shipState,
+                        pincode: shipPincode,
+                      }
+                    : null,
                 }),
               });
 
@@ -389,31 +417,105 @@ export function CartDrawer() {
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 gap-3">
-                <Field label="Full Name *">
-                  <Input value={name} onChange={(e) => setName(e.target.value)} required data-testid="input-checkout-name" />
-                </Field>
-                <Field label="Email *">
-                  <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required data-testid="input-checkout-email" />
-                </Field>
-                <Field label="Phone *">
-                  <Input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} required data-testid="input-checkout-phone" />
-                </Field>
-                <Field label="Delivery Address *">
-                  <Textarea value={address} onChange={(e) => setAddress(e.target.value)} rows={2} required data-testid="input-checkout-address" />
-                </Field>
-                <div className="grid grid-cols-2 gap-3">
-                  <Field label="City *">
-                    <Input value={city} onChange={(e) => setCity(e.target.value)} required data-testid="input-checkout-city" />
+              {/* ── Billing address (always required) ──────────────── */}
+              <div className="space-y-3">
+                <div className="flex items-center gap-2">
+                  <MapPin className="w-3.5 h-3.5 text-heer-terra" />
+                  <h4 className="font-accent text-[11px] uppercase tracking-widest text-heer-text font-semibold">
+                    {shipToDifferent ? "Billing Address" : "Billing & Delivery Address"}
+                  </h4>
+                </div>
+                <div className="grid grid-cols-1 gap-3">
+                  <Field label="Full Name *">
+                    <Input value={name} onChange={(e) => setName(e.target.value)} required data-testid="input-checkout-name" />
                   </Field>
-                  <Field label="State *">
-                    <Input value={state} onChange={(e) => setState(e.target.value)} required data-testid="input-checkout-state" />
+                  <Field label="Email *">
+                    <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required data-testid="input-checkout-email" />
+                  </Field>
+                  <Field label="Phone *">
+                    <Input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} required data-testid="input-checkout-phone" />
+                  </Field>
+                  <Field label="Address *">
+                    <Textarea value={address} onChange={(e) => setAddress(e.target.value)} rows={2} required data-testid="input-checkout-address" />
+                  </Field>
+                  <div className="grid grid-cols-2 gap-3">
+                    <Field label="City *">
+                      <Input value={city} onChange={(e) => setCity(e.target.value)} required data-testid="input-checkout-city" />
+                    </Field>
+                    <Field label="State *">
+                      <Input value={state} onChange={(e) => setState(e.target.value)} required data-testid="input-checkout-state" />
+                    </Field>
+                  </div>
+                  <Field label="Pincode *">
+                    <Input value={pincode} onChange={(e) => setPincode(e.target.value)} inputMode="numeric" pattern="[0-9]{6}" required data-testid="input-checkout-pincode" />
                   </Field>
                 </div>
-                <Field label="Pincode *">
-                  <Input value={pincode} onChange={(e) => setPincode(e.target.value)} inputMode="numeric" pattern="[0-9]{6}" required data-testid="input-checkout-pincode" />
-                </Field>
               </div>
+
+              {/* ── Ship-to-different toggle ──────────────────────────
+                  Mirrors the ERP sales-order pattern (customer_* +
+                  ship_to_*) so admin sees both addresses on the order. */}
+              <label
+                className="flex items-start gap-2.5 cursor-pointer select-none p-3 rounded-lg border border-heer-sand bg-white hover:border-heer-terra/40 transition-colors"
+                data-testid="toggle-ship-to-different"
+              >
+                <input
+                  type="checkbox"
+                  checked={shipToDifferent}
+                  onChange={(e) => {
+                    const next = e.target.checked;
+                    setShipToDifferent(next);
+                    // Pre-fill recipient with billing name on first open so
+                    // the typical case (gift to same person) is one click.
+                    if (next && !shipName.trim()) setShipName(name);
+                    if (next && !shipPhone.trim()) setShipPhone(phone);
+                  }}
+                  className="mt-0.5 h-4 w-4 rounded border-heer-sand text-heer-terra focus:ring-heer-terra/30"
+                  data-testid="checkbox-ship-to-different"
+                />
+                <div className="flex-1">
+                  <p className="font-accent text-xs text-heer-text font-medium leading-tight">
+                    Ship to a different address
+                  </p>
+                  <p className="font-body text-[11px] text-heer-muted mt-0.5 leading-snug">
+                    Sending this order as a gift, or to a different home/office? Add a separate delivery address.
+                  </p>
+                </div>
+              </label>
+
+              {/* ── Shipping address (only when toggled) ──────────── */}
+              {shipToDifferent && (
+                <div className="space-y-3 border-l-2 border-heer-terra/30 pl-3" data-testid="block-ship-to">
+                  <div className="flex items-center gap-2">
+                    <Truck className="w-3.5 h-3.5 text-heer-terra" />
+                    <h4 className="font-accent text-[11px] uppercase tracking-widest text-heer-text font-semibold">
+                      Shipping Address
+                    </h4>
+                  </div>
+                  <div className="grid grid-cols-1 gap-3">
+                    <Field label="Recipient Name *">
+                      <Input value={shipName} onChange={(e) => setShipName(e.target.value)} required data-testid="input-ship-name" />
+                    </Field>
+                    <Field label="Recipient Phone *">
+                      <Input type="tel" value={shipPhone} onChange={(e) => setShipPhone(e.target.value)} required data-testid="input-ship-phone" />
+                    </Field>
+                    <Field label="Address *">
+                      <Textarea value={shipAddress} onChange={(e) => setShipAddress(e.target.value)} rows={2} required data-testid="input-ship-address" />
+                    </Field>
+                    <div className="grid grid-cols-2 gap-3">
+                      <Field label="City *">
+                        <Input value={shipCity} onChange={(e) => setShipCity(e.target.value)} required data-testid="input-ship-city" />
+                      </Field>
+                      <Field label="State *">
+                        <Input value={shipState} onChange={(e) => setShipState(e.target.value)} required data-testid="input-ship-state" />
+                      </Field>
+                    </div>
+                    <Field label="Pincode *">
+                      <Input value={shipPincode} onChange={(e) => setShipPincode(e.target.value)} inputMode="numeric" pattern="[0-9]{6}" required data-testid="input-ship-pincode" />
+                    </Field>
+                  </div>
+                </div>
+              )}
 
               <div className="bg-white border border-heer-sand rounded-lg p-3 space-y-1.5">
                 <div className="flex items-center justify-between font-body text-sm">

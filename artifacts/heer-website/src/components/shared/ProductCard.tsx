@@ -61,6 +61,9 @@ export function ProductCard({
   // Only treat as out-of-stock when the ERP has explicitly set the count to
   // zero. Null/undefined means "not tracked", which we don't want to label.
   const outOfStock = typeof stockQuantity === "number" && stockQuantity <= 0;
+  // "Low stock" urgency badge — only when ERP tracks stock and 1–5 left.
+  const lowStock =
+    !outOfStock && typeof stockQuantity === "number" && stockQuantity > 0 && stockQuantity <= 5;
   const wished = inWishlist(id);
 
   return (
@@ -127,6 +130,19 @@ export function ProductCard({
                 data-testid={`badge-out-of-stock-${id}`}
               >
                 Out of Stock
+              </span>
+            </div>
+          )}
+
+          {/* Low-stock urgency badge — bottom-left, never overlaps category pill */}
+          {lowStock && (
+            <div className="absolute bottom-2 left-2 pointer-events-none">
+              <span
+                className="inline-flex items-center gap-1 bg-amber-500 text-white font-accent text-[9px] font-semibold uppercase tracking-widest px-2 py-0.5 rounded-full shadow-sm"
+                data-testid={`badge-low-stock-${id}`}
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+                Only {stockQuantity} left
               </span>
             </div>
           )}

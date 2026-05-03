@@ -112,6 +112,18 @@ const CustomerSchema = z.object({
   pincode: z.string().nullable().optional(),
 });
 
+// Mirrors the ERP sales-orders ship_to_* columns. When the buyer ticks
+// "Ship to a different address" on checkout, these override the
+// customer_* fields for fulfilment. Admin sees both on the order.
+const ShipToSchema = z.object({
+  name: z.string().trim().min(1),
+  phone: z.string().trim().min(4),
+  address: z.string().trim().min(1),
+  city: z.string().trim().min(1),
+  state: z.string().trim().min(1),
+  pincode: z.string().trim().min(1),
+});
+
 interface PricedItem {
   product_id: string;
   product_name: string;
@@ -490,6 +502,7 @@ const VerifyPaymentSchema = z.object({
   razorpay_payment_id: z.string().min(1),
   razorpay_signature: z.string().min(1),
   customer: CustomerSchema,
+  ship_to: ShipToSchema.nullable().optional(),
   items: z.array(CartItemSchema).min(1).max(50),
 });
 
@@ -512,6 +525,7 @@ router.post("/razorpay/verify", requireSupabaseAuth, async (req, res) => {
     razorpay_payment_id,
     razorpay_signature,
     customer,
+    ship_to,
     items,
   } = parsed.data;
 
@@ -651,6 +665,15 @@ router.post("/razorpay/verify", requireSupabaseAuth, async (req, res) => {
       customer_city: customer.city ?? null,
       customer_state: customer.state ?? null,
       customer_pincode: customer.pincode ?? null,
+      // Ship-to fields: only populated when buyer chose a different
+      // delivery address on checkout. Stored alongside customer_* so the
+      // ERP shows "Bill To" and "Ship To" exactly like a B2B order.
+      ship_to_name: ship_to?.name ?? null,
+      ship_to_phone: ship_to?.phone ?? null,
+      ship_to_address1: ship_to?.address ?? null,
+      ship_to_city: ship_to?.city ?? null,
+      ship_to_state: ship_to?.state ?? null,
+      ship_to_pin: ship_to?.pincode ?? null,
       so_date: today.toISOString().slice(0, 10),
       status: "confirmed",
       subtotal,

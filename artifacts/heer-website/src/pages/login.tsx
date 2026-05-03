@@ -1,12 +1,20 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useLocation, Link } from "react-router-dom";
-import { Eye, EyeOff, LogIn, UserPlus } from "lucide-react";
+import { Eye, EyeOff, LogIn, UserPlus, Mail, KeyRound, Loader2, CheckCircle } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { Layout } from "@/components/layout/Layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -28,6 +36,55 @@ export default function LoginPage() {
   const [regError, setRegError] = useState("");
   const [regSuccess, setRegSuccess] = useState(false);
   const [showRegPassword, setShowRegPassword] = useState(false);
+
+  // ── Forgot password dialog ─────────────────────────────────────────
+  const [forgotOpen, setForgotOpen] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState("");
+  const [forgotLoading, setForgotLoading] = useState(false);
+  const [forgotError, setForgotError] = useState("");
+  const [forgotSent, setForgotSent] = useState(false);
+
+  // ── Verification email resend state ────────────────────────────────
+  // 30-second cooldown after each successful resend so the user can try
+  // again if the email is delayed (instead of permanently disabling).
+  const [resendLoading, setResendLoading] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const id = setInterval(() => setResendCooldown((s) => Math.max(0, s - 1)), 1000);
+    return () => clearInterval(id);
+  }, [resendCooldown]);
+
+  async function handleForgotPassword(e: React.FormEvent) {
+    e.preventDefault();
+    setForgotError("");
+    if (!forgotEmail.trim()) {
+      setForgotError("Please enter your email address.");
+      return;
+    }
+    setForgotLoading(true);
+    const { error } = await supabase.auth.resetPasswordForEmail(forgotEmail.trim().toLowerCase(), {
+      redirectTo: `${window.location.origin}/reset-password`,
+    });
+    if (error) {
+      setForgotError(error.message);
+    } else {
+      setForgotSent(true);
+    }
+    setForgotLoading(false);
+  }
+
+  async function handleResendVerification() {
+    if (!regEmail.trim() || resendCooldown > 0) return;
+    setResendLoading(true);
+    const { error } = await supabase.auth.resend({
+      type: "signup",
+      email: regEmail.trim().toLowerCase(),
+    });
+    setResendLoading(false);
+    if (!error) setResendCooldown(30);
+  }
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
@@ -171,6 +228,22 @@ export default function LoginPage() {
                     </p>
                   )}
 
+                  <div className="flex justify-end -mt-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setForgotEmail(loginEmail);
+                        setForgotError("");
+                        setForgotSent(false);
+                        setForgotOpen(true);
+                      }}
+                      className="font-accent text-xs text-heer-terra hover:text-heer-terra-dark hover:underline transition-colors"
+                      data-testid="button-forgot-password"
+                    >
+                      Forgot your password?
+                    </button>
+                  </div>
+
                   <Button type="submit" className="w-full gap-2" disabled={loginLoading} data-testid="button-login-submit">
                     <LogIn className="w-4 h-4" />
                     {loginLoading ? "Signing in..." : "Sign In"}
@@ -181,17 +254,58 @@ export default function LoginPage() {
               {/* Register Tab */}
               <TabsContent value="register">
                 {regSuccess ? (
-                  <div className="text-center py-6 space-y-3">
-                    <div className="w-14 h-14 bg-emerald-100 rounded-full flex items-center justify-center mx-auto">
-                      <span className="text-2xl">✓</span>
+                  <div className="text-center py-6 space-y-4">
+                    <div className="w-16 h-16 bg-emerald-100 rounded-full flex items-center justify-center mx-auto">
+                      <Mail className="w-8 h-8 text-emerald-600" />
                     </div>
-                    <h3 className="font-heading text-heer-text text-xl">Account Created!</h3>
-                    <p className="font-body text-heer-muted text-sm">
-                      Please check your email to verify your account, then you can log in.
-                    </p>
-                    <Button variant="outline" onClick={() => setRegSuccess(false)} data-testid="button-back-to-login">
-                      Back to Login
-                    </Button>
+                    <div className="space-y-1.5">
+                      <h3 className="font-heading text-heer-text text-xl">Check your inbox</h3>
+                      <p className="font-body text-heer-muted text-sm leading-relaxed">
+                        We've sent a verification link to
+                        <br />
+                        <span className="font-medium text-heer-text break-all" data-testid="text-verify-email">{regEmail}</span>
+                      </p>
+                    </div>
+                    <div className="bg-heer-cream-alt/60 border border-heer-sand rounded-lg p-3 text-left">
+                      <p className="font-body text-xs text-heer-muted leading-relaxed">
+                        <span className="font-medium text-heer-text">Next step:</span> Click the link in the email to activate your account, then come back here to sign in. The email may take a minute to arrive — check your spam folder if you don't see it.
+                      </p>
+                    </div>
+                    <div className="flex flex-col gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={handleResendVerification}
+                        disabled={resendLoading || resendCooldown > 0}
+                        className="gap-2"
+                        data-testid="button-resend-verification"
+                      >
+                        {resendLoading ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : resendCooldown > 0 ? (
+                          <CheckCircle className="w-3.5 h-3.5 text-emerald-600" />
+                        ) : (
+                          <Mail className="w-3.5 h-3.5" />
+                        )}
+                        {resendLoading
+                          ? "Sending…"
+                          : resendCooldown > 0
+                            ? `Resend available in ${resendCooldown}s`
+                            : "Resend verification email"}
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setRegSuccess(false);
+                          setResendCooldown(0);
+                        }}
+                        data-testid="button-back-to-login"
+                      >
+                        Back to Login
+                      </Button>
+                    </div>
                   </div>
                 ) : (
                   <form onSubmit={handleRegister} className="space-y-4" data-testid="form-register">
@@ -291,6 +405,81 @@ export default function LoginPage() {
           </p>
         </div>
       </div>
+
+      {/* Forgot password dialog */}
+      <Dialog
+        open={forgotOpen}
+        onOpenChange={(open) => {
+          setForgotOpen(open);
+          if (!open) {
+            setForgotSent(false);
+            setForgotError("");
+          }
+        }}
+      >
+        <DialogContent className="max-w-sm" data-testid="dialog-forgot-password">
+          <DialogHeader>
+            <div className="w-12 h-12 rounded-full bg-heer-terra/10 flex items-center justify-center mb-2">
+              <KeyRound className="w-5 h-5 text-heer-terra" />
+            </div>
+            <DialogTitle className="font-heading text-xl text-heer-text">Reset your password</DialogTitle>
+            <DialogDescription className="font-body text-sm text-heer-muted">
+              {forgotSent
+                ? "We've sent a reset link to your email."
+                : "Enter your account email and we'll send you a secure link to choose a new password."}
+            </DialogDescription>
+          </DialogHeader>
+          {forgotSent ? (
+            <div className="space-y-3">
+              <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-3 flex items-start gap-2">
+                <CheckCircle className="w-4 h-4 text-emerald-600 mt-0.5 shrink-0" />
+                <p className="font-body text-xs text-emerald-800 leading-relaxed">
+                  Check <span className="font-medium break-all">{forgotEmail}</span> for the reset link. It may take a minute — also check your spam folder.
+                </p>
+              </div>
+              <DialogFooter>
+                <Button
+                  className="w-full"
+                  onClick={() => setForgotOpen(false)}
+                  data-testid="button-forgot-close"
+                >
+                  Done
+                </Button>
+              </DialogFooter>
+            </div>
+          ) : (
+            <form onSubmit={handleForgotPassword} className="space-y-3" data-testid="form-forgot-password">
+              <div className="space-y-1.5">
+                <Label htmlFor="forgot-email">Email Address</Label>
+                <Input
+                  id="forgot-email"
+                  type="email"
+                  value={forgotEmail}
+                  onChange={(e) => setForgotEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  autoComplete="email"
+                  required
+                  data-testid="input-forgot-email"
+                />
+              </div>
+              {forgotError && (
+                <p className="text-red-600 text-sm font-body bg-red-50 px-3 py-2 rounded-lg" data-testid="text-forgot-error">
+                  {forgotError}
+                </p>
+              )}
+              <DialogFooter className="gap-2">
+                <Button type="button" variant="outline" onClick={() => setForgotOpen(false)} data-testid="button-forgot-cancel">
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={forgotLoading} className="gap-2" data-testid="button-forgot-submit">
+                  {forgotLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Mail className="w-4 h-4" />}
+                  {forgotLoading ? "Sending…" : "Send reset link"}
+                </Button>
+              </DialogFooter>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
     </Layout>
   );
 }
