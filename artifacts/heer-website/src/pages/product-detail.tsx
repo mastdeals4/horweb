@@ -16,6 +16,7 @@ import {
   ChevronRight,
   ShoppingCart,
   Zap,
+  ZoomIn,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useShoppingMode } from "@/context/ShoppingModeContext";
@@ -94,12 +95,29 @@ function pickPrimaryImage(
   return sorted[0]?.url ?? fallback;
 }
 
-// Sort gallery images: is_primary first, then by sort_order ASC.
-function sortGalleryImages(images: ProductImage[]): ProductImage[] {
-  return [...images].sort((a, b) => {
-    if (a.is_primary !== b.is_primary) return a.is_primary ? -1 : 1;
-    return (a.sort_order ?? 0) - (b.sort_order ?? 0);
-  });
+// Build the gallery: the product's main image_url is ALWAYS the first slide,
+// then any additional product_images rows (sorted by sort_order ASC) follow.
+// Duplicates of the main URL are removed from the additional set.
+function buildGallery(
+  mainUrl: string | null | undefined,
+  images: ProductImage[],
+): ProductImage[] {
+  const additional = [...images].sort(
+    (a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0),
+  );
+  const main: ProductImage | null = mainUrl
+    ? {
+        id: "main",
+        url: mainUrl,
+        alt_text: null,
+        sort_order: -1,
+        is_primary: true,
+      }
+    : null;
+  if (main) {
+    return [main, ...additional.filter((img) => img.url !== mainUrl)];
+  }
+  return additional;
 }
 
 // Render `specs` as a flat list of key/value pairs. Accepts shallow string /
@@ -187,29 +205,16 @@ export default function ProductDetailPage() {
         .maybeSingle();
 
       // Helper: hydrate gallery images for a given product id.
-      async function hydrateGallery(productId: string, fallbackUrl: string | null) {
+      // Convention: product.image_url is ALWAYS the first slide; product_images
+      // rows are the additional gallery images (sorted by sort_order ASC).
+      async function hydrateGallery(productId: string, mainUrl: string | null) {
         const { data: imgs } = await supabase
           .from("product_images")
           .select("id, url, alt_text, sort_order, is_primary")
           .eq("product_id", productId)
           .order("sort_order", { ascending: true });
         const rows = (imgs as ProductImage[] | null) ?? [];
-        const sorted = sortGalleryImages(rows);
-        if (sorted.length === 0 && fallbackUrl) {
-          // Synthesise a single-item gallery from the legacy image_url so the
-          // UI logic below doesn't need to special-case it.
-          setGallery([
-            {
-              id: "legacy",
-              url: fallbackUrl,
-              alt_text: null,
-              sort_order: 0,
-              is_primary: true,
-            },
-          ]);
-        } else {
-          setGallery(sorted);
-        }
+        setGallery(buildGallery(mainUrl, rows));
       }
 
       if (error || !data) {
@@ -463,7 +468,7 @@ export default function ProductDetailPage() {
               {/* Main image — softer, contained framing */}
               <div className="relative bg-gradient-to-br from-white via-heer-cream-alt/40 to-heer-stone/30 rounded-2xl border border-heer-sand/70 overflow-hidden shadow-[0_4px_20px_rgba(192,92,50,0.06)]" data-testid="product-image-container">
                 <div
-                  className="aspect-[4/5] overflow-hidden cursor-zoom-in relative touch-pan-y"
+                  className="aspect-[4/5] overflow-hidden cursor-pointer relative touch-pan-y"
                   onMouseEnter={() => setZoomActive(true)}
                   onMouseLeave={() => setZoomActive(false)}
                   onClick={() => {
@@ -473,7 +478,10 @@ export default function ProductDetailPage() {
                       swipeHandledRef.current = false;
                       return;
                     }
-                    if (gallery.length > 0) setLightboxOpen(true);
+                    // Click advances to next image (cycles back to start).
+                    if (gallery.length > 1) {
+                      setActiveImageIdx((i) => (i + 1) % gallery.length);
+                    }
                   }}
                   onTouchStart={(e) => {
                     if (e.touches.length !== 1) return;
@@ -504,7 +512,7 @@ export default function ProductDetailPage() {
                   }}
                   role="button"
                   tabIndex={0}
-                  aria-label="Open image viewer"
+                  aria-label={gallery.length > 1 ? "Show next image" : "Product image"}
                   data-testid="main-image-trigger"
                 >
                   {gallery.length > 0 ? (
@@ -536,6 +544,20 @@ export default function ProductDetailPage() {
 
                   {/* Top-right actions */}
                   <div className="absolute top-3 right-3 flex flex-col gap-2">
+                    {gallery.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setLightboxOpen(true);
+                        }}
+                        className="w-8 h-8 bg-white/90 backdrop-blur-sm rounded-full flex items-center justify-center text-heer-muted hover:text-heer-terra hover:bg-white transition-all shadow-sm"
+                        aria-label="Zoom image"
+                        data-testid="button-zoom"
+                      >
+                        <ZoomIn className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                     <button onClick={(e) => e.stopPropagation()} className="w-8 h-8 bg-white/90 backdrop-blur-sm rounded-full flex items-center justify-center text-heer-muted hover:text-heer-terra hover:bg-white transition-all shadow-sm" aria-label="Share">
                       <Share2 className="w-3.5 h-3.5" />
                     </button>
