@@ -16,12 +16,13 @@ import {
   ChevronRight,
   ShoppingCart,
   Zap,
-  ZoomIn,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useShoppingMode } from "@/context/ShoppingModeContext";
 import { useAuth } from "@/context/AuthContext";
 import { useCart } from "@/context/CartContext";
+import { useWishlist } from "@/context/WishlistContext";
+import { useToast } from "@/hooks/use-toast";
 import { Layout } from "@/components/layout/Layout";
 import { InquiryModal } from "@/components/shared/InquiryModal";
 import { ImageLightbox } from "@/components/shared/ImageLightbox";
@@ -141,6 +142,8 @@ export default function ProductDetailPage() {
   const { isShoppingMode } = useShoppingMode();
   const { profile } = useAuth();
   const { addItem, openCart } = useCart();
+  const { has: isInWishlist, toggle: toggleWishlist } = useWishlist();
+  const { toast } = useToast();
 
   const [product, setProduct] = useState<ProductDetail | null>(null);
   const [gallery, setGallery] = useState<ProductImage[]>([]);
@@ -468,7 +471,7 @@ export default function ProductDetailPage() {
               {/* Main image — softer, contained framing */}
               <div className="relative bg-gradient-to-br from-white via-heer-cream-alt/40 to-heer-stone/30 rounded-2xl border border-heer-sand/70 overflow-hidden shadow-[0_4px_20px_rgba(192,92,50,0.06)]" data-testid="product-image-container">
                 <div
-                  className="aspect-[4/5] overflow-hidden cursor-pointer relative touch-pan-y"
+                  className="aspect-square overflow-hidden cursor-pointer relative touch-pan-y"
                   onMouseEnter={() => setZoomActive(true)}
                   onMouseLeave={() => setZoomActive(false)}
                   onClick={() => {
@@ -530,39 +533,71 @@ export default function ProductDetailPage() {
                     </div>
                   )}
 
-                  {/* Stock + Category overlays */}
-                  <div className="absolute top-3 left-3 flex flex-col gap-2">
-                    <span className="inline-flex items-center gap-1 bg-heer-green text-white text-[10px] font-accent font-semibold uppercase tracking-wider px-2.5 py-1 rounded-full shadow-sm" data-testid="badge-stock">
-                      <CheckCircle className="w-2.5 h-2.5" /> In Stock
-                    </span>
-                    {product.category && (
-                      <span className="bg-black/40 backdrop-blur-sm text-white text-[10px] font-accent uppercase tracking-wider px-2.5 py-1 rounded-full">
-                        {product.category}
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Top-right actions */}
+                  {/* Top-right actions: Share + Wishlist */}
                   <div className="absolute top-3 right-3 flex flex-col gap-2">
-                    {gallery.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setLightboxOpen(true);
-                        }}
-                        className="w-8 h-8 bg-white/90 backdrop-blur-sm rounded-full flex items-center justify-center text-heer-muted hover:text-heer-terra hover:bg-white transition-all shadow-sm"
-                        aria-label="Zoom image"
-                        data-testid="button-zoom"
-                      >
-                        <ZoomIn className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                    <button onClick={(e) => e.stopPropagation()} className="w-8 h-8 bg-white/90 backdrop-blur-sm rounded-full flex items-center justify-center text-heer-muted hover:text-heer-terra hover:bg-white transition-all shadow-sm" aria-label="Share">
+                    <button
+                      type="button"
+                      onClick={async (e) => {
+                        e.stopPropagation();
+                        const shareUrl = window.location.href;
+                        const shareData = {
+                          title: product.name,
+                          text: product.short_description ?? `Check out ${product.name} on House of Remedies by HEER`,
+                          url: shareUrl,
+                        };
+                        try {
+                          if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+                            await navigator.share(shareData);
+                            return;
+                          }
+                          await navigator.clipboard.writeText(shareUrl);
+                          toast({ title: "Link copied to clipboard" });
+                        } catch (err) {
+                          // User dismissed share sheet — silent
+                          if ((err as Error)?.name === "AbortError") return;
+                          toast({
+                            title: "Couldn't share",
+                            description: "Try copying the URL from the address bar.",
+                            variant: "destructive",
+                          });
+                        }
+                      }}
+                      className="w-8 h-8 bg-white/90 backdrop-blur-sm rounded-full flex items-center justify-center text-heer-muted hover:text-heer-terra hover:bg-white transition-all shadow-sm"
+                      aria-label="Share product"
+                      data-testid="button-share"
+                    >
                       <Share2 className="w-3.5 h-3.5" />
                     </button>
-                    <button onClick={(e) => e.stopPropagation()} className="w-8 h-8 bg-white/90 backdrop-blur-sm rounded-full flex items-center justify-center text-heer-muted hover:text-heer-terra hover:bg-white transition-all shadow-sm" aria-label="Save">
-                      <Heart className="w-3.5 h-3.5" />
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        const wasIn = isInWishlist(product.id);
+                        toggleWishlist({
+                          productId: product.id,
+                          name: product.name,
+                          slug: meta?.slug ?? product.id,
+                          imageUrl: cartImageUrl,
+                          category: product.category,
+                          sellingPrice: product.selling_price,
+                        });
+                        toast({
+                          title: wasIn ? "Removed from wishlist" : "Added to wishlist",
+                        });
+                      }}
+                      className={cn(
+                        "w-8 h-8 backdrop-blur-sm rounded-full flex items-center justify-center transition-all shadow-sm",
+                        isInWishlist(product.id)
+                          ? "bg-heer-terra text-white hover:bg-heer-terra/90"
+                          : "bg-white/90 text-heer-muted hover:text-heer-terra hover:bg-white",
+                      )}
+                      aria-label={isInWishlist(product.id) ? "Remove from wishlist" : "Add to wishlist"}
+                      aria-pressed={isInWishlist(product.id)}
+                      data-testid="button-wishlist"
+                    >
+                      <Heart
+                        className={cn("w-3.5 h-3.5", isInWishlist(product.id) && "fill-current")}
+                      />
                     </button>
                   </div>
                 </div>
@@ -724,6 +759,21 @@ export default function ProductDetailPage() {
                             Save {discountPct}%
                           </span>
                         </>
+                      )}
+                      {variantOutOfStock ? (
+                        <span
+                          className="inline-flex items-center gap-1 font-accent text-[10px] uppercase tracking-wider bg-red-50 text-red-700 px-2 py-0.5 rounded-full font-semibold"
+                          data-testid="badge-stock"
+                        >
+                          Out of Stock
+                        </span>
+                      ) : (
+                        <span
+                          className="inline-flex items-center gap-1 font-accent text-[10px] uppercase tracking-wider bg-heer-green/15 text-heer-green px-2 py-0.5 rounded-full font-semibold"
+                          data-testid="badge-stock"
+                        >
+                          <CheckCircle className="w-2.5 h-2.5" /> In Stock
+                        </span>
                       )}
                     </div>
                   </>
