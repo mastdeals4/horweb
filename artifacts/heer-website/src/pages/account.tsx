@@ -19,6 +19,7 @@ import { useShoppingMode } from "@/context/ShoppingModeContext";
 import { supabase } from "@/lib/supabase";
 import { Layout } from "@/components/layout/Layout";
 import { EditProfileDialog } from "@/components/shared/EditProfileDialog";
+import { ChangePhoneDialog } from "@/components/shared/ChangePhoneDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -101,6 +102,7 @@ export default function AccountPage() {
   const [customerId, setCustomerId] = useState<string | null>(null);
   const [dataLoading, setDataLoading] = useState(true);
   const [editOpen, setEditOpen] = useState(false);
+  const [changePhoneOpen, setChangePhoneOpen] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
@@ -275,12 +277,22 @@ export default function AccountPage() {
 
               <div className="space-y-3">
                 <DetailRow icon={<Mail className="w-4 h-4" />} value={user.email ?? "—"} testId="text-profile-email" />
-                <DetailRow
-                  icon={<Phone className="w-4 h-4" />}
-                  value={profile?.phone ?? "Add phone"}
-                  muted={!profile?.phone}
-                  testId="text-profile-phone"
-                />
+                <div className="flex items-center justify-between gap-2">
+                  <DetailRow
+                    icon={<Phone className="w-4 h-4" />}
+                    value={profile?.phone ?? "Add phone"}
+                    muted={!profile?.phone}
+                    testId="text-profile-phone"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setChangePhoneOpen(true)}
+                    className="font-accent text-xs text-heer-terra hover:text-heer-terra-dark hover:underline transition-colors shrink-0"
+                    data-testid="button-change-phone"
+                  >
+                    Change
+                  </button>
+                </div>
                 <DetailRow
                   icon={<MapPin className="w-4 h-4" />}
                   value={
@@ -511,6 +523,7 @@ export default function AccountPage() {
       </div>
 
       <EditProfileDialog open={editOpen} onOpenChange={setEditOpen} />
+      <ChangePhoneDialog open={changePhoneOpen} onOpenChange={setChangePhoneOpen} />
     </Layout>
   );
 }
