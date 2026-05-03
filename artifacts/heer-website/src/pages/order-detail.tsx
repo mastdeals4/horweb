@@ -308,15 +308,24 @@ export default function OrderDetailPage() {
               </h2>
               <ul className="divide-y divide-heer-sand/60">
                 {invoices.map((inv) => (
-                  <li key={inv.id} className="py-3 flex items-center justify-between gap-3">
-                    <div>
-                      <p className="font-accent text-sm text-heer-text font-medium">{inv.invoice_number}</p>
-                      <p className="font-body text-xs text-heer-muted mt-0.5">{formatDate(inv.invoice_date)}</p>
-                    </div>
-                    <div className="text-right">
-                      <p className="font-heading text-heer-text font-semibold text-sm">₹{inv.total_amount.toLocaleString("en-IN")}</p>
-                      <StatusPill status={inv.status} />
-                    </div>
+                  <li key={inv.id}>
+                    <Link
+                      to={`/invoice/${inv.id}`}
+                      className="py-3 flex items-center justify-between gap-3 group"
+                      data-testid={`link-invoice-${inv.id}`}
+                    >
+                      <div>
+                        <p className="font-accent text-sm text-heer-text font-medium group-hover:text-heer-terra transition-colors">{inv.invoice_number}</p>
+                        <p className="font-body text-xs text-heer-muted mt-0.5">{formatDate(inv.invoice_date)}</p>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <div className="text-right">
+                          <p className="font-heading text-heer-text font-semibold text-sm">₹{inv.total_amount.toLocaleString("en-IN")}</p>
+                          <StatusPill status={inv.status} />
+                        </div>
+                        <ChevronRight className="w-4 h-4 text-heer-muted group-hover:text-heer-terra transition-colors" />
+                      </div>
+                    </Link>
                   </li>
                 ))}
               </ul>

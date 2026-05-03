@@ -23,6 +23,7 @@ const VastuGuidePage = lazy(() => import("@/pages/vastu-guide"));
 const LoginPage = lazy(() => import("@/pages/login"));
 const AccountPage = lazy(() => import("@/pages/account"));
 const OrderDetailPage = lazy(() => import("@/pages/order-detail"));
+const InvoiceViewPage = lazy(() => import("@/pages/invoice-view"));
 const AdminSettingsPage = lazy(() => import("@/pages/admin-settings"));
 const ContactPage = lazy(() => import("@/pages/contact"));
 const PrivacyPolicyPage = lazy(() => import("@/pages/privacy-policy"));
@@ -56,6 +57,7 @@ function AppRoutes() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/account" element={<AccountPage />} />
         <Route path="/account/orders/:id" element={<OrderDetailPage />} />
+        <Route path="/invoice/:id" element={<InvoiceViewPage />} />
         <Route path="/admin/settings" element={<AdminSettingsPage />} />
         <Route path="/contact" element={<ContactPage />} />
         <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />

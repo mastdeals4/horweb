@@ -390,9 +390,10 @@ export default function AccountPage() {
                     {invoices.map((inv) => {
                       const balance = inv.total_amount - inv.paid_amount;
                       return (
-                        <div
+                        <Link
                           key={inv.id}
-                          className="bg-white border border-heer-sand rounded-xl p-4 flex items-start justify-between gap-3"
+                          to={`/invoice/${inv.id}`}
+                          className="bg-white border border-heer-sand rounded-xl p-4 flex items-start justify-between gap-3 hover:border-heer-terra/40 hover:shadow-sm transition-all"
                           data-testid={`card-invoice-${inv.id}`}
                         >
                           <div className="flex items-start gap-3 min-w-0 flex-1">
@@ -418,7 +419,7 @@ export default function AccountPage() {
                             )}
                             <StatusPill status={inv.status} />
                           </div>
-                        </div>
+                        </Link>
                       );
                     })}
                   </div>
