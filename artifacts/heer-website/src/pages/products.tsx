@@ -5,11 +5,13 @@ import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/context/AuthContext";
 import { Layout } from "@/components/layout/Layout";
 import { ProductCard } from "@/components/shared/ProductCard";
+import { Seo } from "@/components/shared/Seo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { MAIN_CATEGORIES, subsForMains } from "@/lib/categories";
 import { cn } from "@/lib/utils";
 
 interface Product {
@@ -17,6 +19,7 @@ interface Product {
   name: string;
   selling_price: number | null;
   category: string | null;
+  sub_category: string | null;
   image_url: string | null;
   short_description: string | null;
   stock_quantity: number | null;
@@ -81,7 +84,7 @@ function pickPrimaryImage(
   return sorted[0]?.url ?? fallback;
 }
 
-const CATEGORIES = ["Vastu Items", "Astro Products", "Healing Items"];
+const CATEGORIES = MAIN_CATEGORIES;
 const DIRECTIONS = ["North", "North-East", "East", "South-East", "South", "South-West", "West", "North-West"];
 const BENEFITS = ["Wealth", "Health", "Relationships", "Career", "Peace", "Protection", "Creativity", "Spiritual Growth"];
 
@@ -122,6 +125,7 @@ export default function ProductsPage() {
   const isB2B = profile?.category === "B2B";
 
   const selectedCategories = searchParams.getAll("category");
+  const selectedSubCategories = searchParams.getAll("sub_category");
   const selectedDirections = searchParams.getAll("direction");
   const selectedBenefits = searchParams.getAll("benefit");
   const sort = (searchParams.get("sort") as SortKey | null) ?? "featured";
@@ -149,6 +153,7 @@ export default function ProductsPage() {
 
   const hasFilters =
     selectedCategories.length > 0 ||
+    selectedSubCategories.length > 0 ||
     selectedDirections.length > 0 ||
     selectedBenefits.length > 0 ||
     search.trim().length > 0 ||
@@ -170,7 +175,7 @@ export default function ProductsPage() {
       setLoading(true);
       let query = supabase
         .from("products")
-        .select(`id, name, selling_price, category, image_url, short_description, stock_quantity, created_at,
+        .select(`id, name, selling_price, category, sub_category, image_url, short_description, stock_quantity, created_at,
                  product_web_meta(slug, tagline, vastu_direction, vastu_benefit),
                  product_images(url, is_primary, sort_order),
                  product_variants(selling_price, stock_quantity, is_active)`)
@@ -179,6 +184,10 @@ export default function ProductsPage() {
 
       if (selectedCategories.length > 0) {
         query = query.in("category", selectedCategories);
+      }
+
+      if (selectedSubCategories.length > 0) {
+        query = query.in("sub_category", selectedSubCategories);
       }
 
       if (search.trim()) {
@@ -235,10 +244,19 @@ export default function ProductsPage() {
 
   const activeFilterCount =
     selectedCategories.length +
+    selectedSubCategories.length +
     selectedDirections.length +
     selectedBenefits.length +
     (minPrice != null ? 1 : 0) +
     (maxPrice != null ? 1 : 0);
+
+  // Sub-category facet — only show subs that belong to the currently
+  // selected main(s). When no main is selected, show ALL subs across the
+  // taxonomy so power users can still drill in.
+  const subCategoryOptions = useMemo(
+    () => subsForMains(selectedCategories).map((s) => s.label),
+    [selectedCategories],
+  );
 
   // Apply price filter + sort client-side using the effective price (B2B rate
   // when present, otherwise selling_price; falls back to min variant price
@@ -304,7 +322,7 @@ export default function ProductsPage() {
                 id={`cat-${cat}`}
                 checked={selectedCategories.includes(cat)}
                 onCheckedChange={(c) => updateFilter("category", cat, !!c)}
-                data-testid={`checkbox-category-${cat.toLowerCase().replace(" ", "-")}`}
+                data-testid={`checkbox-category-${cat.toLowerCase().replace(/\s+/g, "-")}`}
               />
               <Label htmlFor={`cat-${cat}`} className="font-body text-sm font-normal cursor-pointer">
                 {cat}
@@ -312,6 +330,30 @@ export default function ProductsPage() {
             </div>
           ))}
         </FilterSection>
+
+        {subCategoryOptions.length > 0 && (
+          <FilterSection
+            title={selectedCategories.length > 0 ? "Sub-Category" : "All Sub-Categories"}
+            defaultOpen={selectedCategories.length > 0}
+          >
+            <div className="max-h-64 overflow-y-auto pr-1 space-y-2">
+              {subCategoryOptions.map((sub) => (
+                <div key={sub} className="flex items-start gap-2">
+                  <Checkbox
+                    id={`sub-${sub}`}
+                    checked={selectedSubCategories.includes(sub)}
+                    onCheckedChange={(c) => updateFilter("sub_category", sub, !!c)}
+                    data-testid={`checkbox-sub-${sub.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}
+                    className="mt-0.5"
+                  />
+                  <Label htmlFor={`sub-${sub}`} className="font-body text-[13px] font-normal cursor-pointer leading-snug">
+                    {sub}
+                  </Label>
+                </div>
+              ))}
+            </div>
+          </FilterSection>
+        )}
 
         <FilterSection title="Vastu Direction">
           {DIRECTIONS.map((dir) => (
@@ -385,21 +427,83 @@ export default function ProductsPage() {
     );
   }
 
+  // Compose Seo title/description from active filters so each filtered view
+  // gets a unique, indexable, share-friendly meta block.
+  const headingTitle =
+    selectedSubCategories.length === 1 ? selectedSubCategories[0] :
+    selectedCategories.length === 1 ? selectedCategories[0] :
+    selectedDirections.length === 1 ? `${selectedDirections[0]} Direction Remedies` :
+    "All Vastu Remedies";
+
+  const seoTitle =
+    selectedSubCategories.length === 1 ? `Buy ${selectedSubCategories[0]} Online`
+    : selectedCategories.length === 1 ? `${selectedCategories[0]} — Authentic Vastu & Healing`
+    : "Shop All Vastu Remedies, Crystals, Pyramids & Yantras";
+
+  const seoDesc =
+    selectedSubCategories.length === 1
+      ? `Browse our ${selectedSubCategories[0]} collection. Authentic, energised, hand-picked by Prachi Fulfagar with pan-India shipping.`
+      : selectedCategories.length === 1
+      ? `Explore authentic ${selectedCategories[0].toLowerCase()} for home, office and personal energy correction. Curated & energised by Prachi.`
+      : null;
+
+  // Canonical strategy: only the "clean" single-facet views are canonical to
+  // themselves. Multi-select, sort, price, search, etc. canonicalize to the
+  // closest clean view (or /products) so Google doesn't index every combo.
+  const canonicalPath = (() => {
+    if (selectedCategories.length === 1 && selectedSubCategories.length === 1) {
+      return `/products?category=${encodeURIComponent(selectedCategories[0])}&sub_category=${encodeURIComponent(selectedSubCategories[0])}`;
+    }
+    if (selectedCategories.length === 1 && selectedSubCategories.length === 0) {
+      return `/products?category=${encodeURIComponent(selectedCategories[0])}`;
+    }
+    return "/products";
+  })();
+
+  // ItemList JSON-LD for the visible grid — improves SERP rich results.
+  const itemListJsonLd = visibleProducts.length > 0 ? {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    itemListElement: visibleProducts.slice(0, 24).map((p, i) => ({
+      "@type": "ListItem",
+      position: i + 1,
+      url: `${typeof window !== "undefined" ? window.location.origin : ""}/products/${p.product_web_meta?.slug ?? p.id}`,
+      name: p.name,
+    })),
+  } : undefined;
+
   return (
     <Layout>
+      <Seo
+        title={seoTitle}
+        description={seoDesc}
+        type="website"
+        canonical={canonicalPath}
+        jsonLd={itemListJsonLd}
+      />
       {/* ── Compact page header banner ─────────────────────────────────── */}
       <div className="bg-gradient-to-br from-heer-stone via-heer-cream-alt to-heer-cream border-b border-heer-sand">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-7">
           <nav className="flex items-center gap-1.5 mb-2 font-body text-xs text-heer-muted">
             <Link to="/" className="hover:text-heer-terra transition-colors">Home</Link>
             <span>/</span>
-            <span className="text-heer-text font-medium">Products</span>
+            <Link to="/products" className="hover:text-heer-terra transition-colors">Products</Link>
+            {selectedCategories.length === 1 && (
+              <>
+                <span>/</span>
+                <span className="text-heer-text font-medium">{selectedCategories[0]}</span>
+              </>
+            )}
+            {selectedSubCategories.length === 1 && (
+              <>
+                <span>/</span>
+                <span className="text-heer-text font-medium truncate max-w-[180px]">{selectedSubCategories[0]}</span>
+              </>
+            )}
           </nav>
           <p className="font-accent text-heer-gold text-[10px] uppercase tracking-[0.22em] mb-1 font-medium">Our Collection</p>
           <h1 className="font-heading text-2xl md:text-3xl text-heer-text">
-            {selectedCategories.length === 1 ? selectedCategories[0] :
-             selectedDirections.length === 1 ? `${selectedDirections[0]} Direction Remedies` :
-             "All Vastu Remedies"}
+            {headingTitle}
           </h1>
           <p className="font-body text-heer-muted text-sm mt-1">Authentic remedies, expert-curated by Prachi.</p>
         </div>
@@ -449,6 +553,14 @@ export default function ProductsPage() {
               <Badge key={c} variant="secondary" className="gap-1 cursor-pointer pr-1">
                 {c}
                 <button onClick={() => updateFilter("category", c, false)} data-testid={`badge-remove-category-${c}`}>
+                  <X className="w-3 h-3" />
+                </button>
+              </Badge>
+            ))}
+            {selectedSubCategories.map((s) => (
+              <Badge key={s} variant="outline" className="gap-1 cursor-pointer pr-1 border-heer-terra/35 text-heer-terra">
+                {s}
+                <button onClick={() => updateFilter("sub_category", s, false)} data-testid={`badge-remove-sub-${s}`}>
                   <X className="w-3 h-3" />
                 </button>
               </Badge>
@@ -568,6 +680,7 @@ export default function ProductsPage() {
                           tagline={p.product_web_meta?.tagline ?? p.short_description}
                           imageUrl={pickPrimaryImage(p.product_images, p.image_url)}
                           category={p.category}
+                          subCategory={p.sub_category}
                           sellingPrice={p.selling_price}
                           vastuDirection={p.product_web_meta?.vastu_direction}
                           b2bRate={b2bRates[p.id] ?? null}

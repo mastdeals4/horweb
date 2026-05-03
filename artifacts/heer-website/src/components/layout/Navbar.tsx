@@ -5,17 +5,18 @@ import { useAuth } from "@/context/AuthContext";
 import { useShoppingMode } from "@/context/ShoppingModeContext";
 import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
+import { TAXONOMY } from "@/lib/categories";
 import { cn } from "@/lib/utils";
 
-const CATEGORIES = [
-  { label: "All Products", to: "/products" },
-  { label: "Vastu Items", to: "/products?category=Vastu+Items" },
-  { label: "Astro Products", to: "/products?category=Astro+Products" },
-  { label: "Healing Items", to: "/products?category=Healing+Items" },
-];
-
-function ProductsDropdown() {
+/**
+ * Mega-menu Products dropdown — mirrors plusvalueindia.com structure.
+ * Two-pane layout on desktop: left column lists the 6 main categories
+ * (Crystals, Pyramids, Feng Shui, Vastu & Yantras, Handicraft, Dowsing),
+ * right pane shows the sub-categories of whichever main is hovered/active.
+ */
+function ProductsMegaMenu() {
   const [open, setOpen] = useState(false);
+  const [activeIdx, setActiveIdx] = useState(0);
   const ref = useRef<HTMLDivElement>(null);
   const location = useLocation();
   const isActive = location.pathname.startsWith("/products");
@@ -28,6 +29,8 @@ function ProductsDropdown() {
     return () => document.removeEventListener("mousedown", handleClick);
   }, []);
 
+  const active = TAXONOMY[activeIdx];
+
   return (
     <div ref={ref} className="relative">
       <button
@@ -39,22 +42,69 @@ function ProductsDropdown() {
             : "text-heer-text/80 hover:text-heer-terra hover:bg-heer-terra/5 font-medium"
         )}
         data-testid="button-products-dropdown"
+        aria-haspopup="true"
+        aria-expanded={open}
       >
         Products <ChevronDown className={cn("w-3.5 h-3.5 transition-transform", open && "rotate-180")} />
       </button>
       {open && (
-        <div className="absolute left-0 top-full mt-1.5 w-52 bg-white border border-heer-sand rounded-xl shadow-lg shadow-black/8 z-50 py-1.5 overflow-hidden">
-          {CATEGORIES.map((cat) => (
+        <div
+          className="absolute left-0 top-full mt-1.5 w-[640px] bg-white border border-heer-sand rounded-xl shadow-xl shadow-black/10 z-50 overflow-hidden grid grid-cols-[200px_1fr]"
+          data-testid="menu-products-mega"
+        >
+          {/* Mains column */}
+          <div className="bg-heer-stone/40 border-r border-heer-sand py-2">
             <Link
-              key={cat.to}
-              to={cat.to}
+              to="/products"
               onClick={() => setOpen(false)}
-              className="block px-4 py-2.5 font-body text-sm text-heer-text hover:bg-heer-stone/70 hover:text-heer-terra transition-colors"
-              data-testid={`link-cat-${cat.label.toLowerCase().replace(/\s+/g, "-")}`}
+              className="block px-4 py-2 font-accent text-[11px] uppercase tracking-widest text-heer-terra font-semibold hover:bg-white/70 transition-colors"
+              data-testid="link-cat-all"
             >
-              {cat.label}
+              All Products →
             </Link>
-          ))}
+            <div className="h-px bg-heer-sand/70 mx-3 my-1" />
+            {TAXONOMY.map((cat, i) => (
+              <Link
+                key={cat.slug}
+                to={`/products?category=${encodeURIComponent(cat.label)}`}
+                onMouseEnter={() => setActiveIdx(i)}
+                onFocus={() => setActiveIdx(i)}
+                onClick={() => setOpen(false)}
+                className={cn(
+                  "block px-4 py-2.5 font-body text-sm transition-colors",
+                  i === activeIdx
+                    ? "bg-white text-heer-terra font-semibold"
+                    : "text-heer-text hover:bg-white/70 hover:text-heer-terra"
+                )}
+                data-testid={`link-main-${cat.slug}`}
+              >
+                {cat.label}
+              </Link>
+            ))}
+          </div>
+          {/* Subs panel */}
+          <div className="p-4">
+            <Link
+              to={`/products?category=${encodeURIComponent(active.label)}`}
+              onClick={() => setOpen(false)}
+              className="block font-heading text-base text-heer-text font-semibold mb-3 hover:text-heer-terra transition-colors"
+            >
+              {active.label} <span className="font-accent text-[11px] text-heer-muted ml-1">View all →</span>
+            </Link>
+            <div className="grid grid-cols-2 gap-x-4 gap-y-1">
+              {active.subs.map((sub) => (
+                <Link
+                  key={sub.slug}
+                  to={`/products?category=${encodeURIComponent(active.label)}&sub_category=${encodeURIComponent(sub.label)}`}
+                  onClick={() => setOpen(false)}
+                  className="block px-2 py-1.5 font-body text-[13px] text-heer-text/85 rounded hover:text-heer-terra hover:bg-heer-stone/50 transition-colors truncate"
+                  data-testid={`link-sub-${sub.slug}`}
+                >
+                  {sub.label}
+                </Link>
+              ))}
+            </div>
+          </div>
         </div>
       )}
     </div>
@@ -63,6 +113,7 @@ function ProductsDropdown() {
 
 export function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [mobileExpandedCat, setMobileExpandedCat] = useState<string | null>(null);
   const { user, profile, signOut } = useAuth();
   const { isShoppingMode } = useShoppingMode();
   const { itemCount, openCart } = useCart();
@@ -105,7 +156,7 @@ export function Navbar() {
               >
                 Home
               </Link>
-              <ProductsDropdown />
+              <ProductsMegaMenu />
               <Link
                 to="/bundles"
                 className={cn(
@@ -215,29 +266,57 @@ export function Navbar() {
           </div>
         </div>
 
-        {/* Mobile nav */}
+        {/* Mobile nav — collapsible category sections */}
         {mobileOpen && (
-          <div className="md:hidden border-t border-heer-sand/70 bg-heer-cream py-2 px-4">
-            {[
-              { label: "Home", to: "/" },
-              { label: "All Products", to: "/products" },
-              { label: "Combo Offers", to: "/bundles" },
-              { label: "Vastu Items", to: "/products?category=Vastu+Items" },
-              { label: "Astro Products", to: "/products?category=Astro+Products" },
-              { label: "Healing Items", to: "/products?category=Healing+Items" },
-              { label: "My Wishlist", to: "/wishlist" },
-              { label: "Vastu Guide", to: "/vastu-guide" },
-              { label: "Contact", to: "/contact" },
-            ].map((link) => (
-              <Link
-                key={link.to}
-                to={link.to}
-                onClick={() => setMobileOpen(false)}
-                className="block px-3 py-2.5 font-accent text-sm font-medium text-heer-text/80 hover:text-heer-terra rounded-lg hover:bg-heer-terra/5 transition-colors"
-              >
-                {link.label}
-              </Link>
-            ))}
+          <div className="md:hidden border-t border-heer-sand/70 bg-heer-cream py-2 px-4 max-h-[calc(100vh-100px)] overflow-y-auto">
+            <Link to="/" onClick={() => setMobileOpen(false)} className="block px-3 py-2.5 font-accent text-sm font-medium text-heer-text/80 hover:text-heer-terra rounded-lg hover:bg-heer-terra/5 transition-colors">Home</Link>
+            <Link to="/products" onClick={() => setMobileOpen(false)} className="block px-3 py-2.5 font-accent text-sm font-medium text-heer-text/80 hover:text-heer-terra rounded-lg hover:bg-heer-terra/5 transition-colors">All Products</Link>
+
+            <div className="my-1 border-t border-heer-sand/70" />
+            <p className="px-3 pt-2 pb-1 font-accent text-[10px] uppercase tracking-widest text-heer-muted">Shop by Category</p>
+            {TAXONOMY.map((cat) => {
+              const expanded = mobileExpandedCat === cat.slug;
+              return (
+                <div key={cat.slug}>
+                  <button
+                    onClick={() => setMobileExpandedCat(expanded ? null : cat.slug)}
+                    className="w-full flex items-center justify-between px-3 py-2.5 font-accent text-sm font-medium text-heer-text/80 hover:text-heer-terra rounded-lg hover:bg-heer-terra/5 transition-colors"
+                    aria-expanded={expanded}
+                    data-testid={`mobile-cat-toggle-${cat.slug}`}
+                  >
+                    <span>{cat.label}</span>
+                    <ChevronDown className={cn("w-3.5 h-3.5 transition-transform", expanded && "rotate-180")} />
+                  </button>
+                  {expanded && (
+                    <div className="pl-5 pb-1">
+                      <Link
+                        to={`/products?category=${encodeURIComponent(cat.label)}`}
+                        onClick={() => setMobileOpen(false)}
+                        className="block px-3 py-1.5 font-accent text-xs uppercase tracking-wider text-heer-terra hover:bg-heer-terra/5 rounded transition-colors"
+                      >
+                        All {cat.label}
+                      </Link>
+                      {cat.subs.map((sub) => (
+                        <Link
+                          key={sub.slug}
+                          to={`/products?category=${encodeURIComponent(cat.label)}&sub_category=${encodeURIComponent(sub.label)}`}
+                          onClick={() => setMobileOpen(false)}
+                          className="block px-3 py-1.5 font-body text-[13px] text-heer-text/75 hover:text-heer-terra hover:bg-heer-stone/50 rounded transition-colors"
+                        >
+                          {sub.label}
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+
+            <div className="my-1 border-t border-heer-sand/70" />
+            <Link to="/bundles" onClick={() => setMobileOpen(false)} className="block px-3 py-2.5 font-accent text-sm font-medium text-heer-text/80 hover:text-heer-terra rounded-lg hover:bg-heer-terra/5 transition-colors">Combo Offers</Link>
+            <Link to="/wishlist" onClick={() => setMobileOpen(false)} className="block px-3 py-2.5 font-accent text-sm font-medium text-heer-text/80 hover:text-heer-terra rounded-lg hover:bg-heer-terra/5 transition-colors">My Wishlist</Link>
+            <Link to="/vastu-guide" onClick={() => setMobileOpen(false)} className="block px-3 py-2.5 font-accent text-sm font-medium text-heer-text/80 hover:text-heer-terra rounded-lg hover:bg-heer-terra/5 transition-colors">Vastu Guide</Link>
+            <Link to="/contact" onClick={() => setMobileOpen(false)} className="block px-3 py-2.5 font-accent text-sm font-medium text-heer-text/80 hover:text-heer-terra rounded-lg hover:bg-heer-terra/5 transition-colors">Contact</Link>
           </div>
         )}
       </header>

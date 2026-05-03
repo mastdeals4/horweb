@@ -27,8 +27,10 @@ import { Layout } from "@/components/layout/Layout";
 import { InquiryModal } from "@/components/shared/InquiryModal";
 import { ImageLightbox } from "@/components/shared/ImageLightbox";
 import { ProductCard } from "@/components/shared/ProductCard";
+import { Seo } from "@/components/shared/Seo";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { SITE_NAME, clampDescription } from "@/lib/site-meta";
 import { cn } from "@/lib/utils";
 
 interface ProductImage {
@@ -57,6 +59,7 @@ interface ProductDetail {
   tags: string[] | null;
   selling_price: number | null;
   category: string | null;
+  sub_category: string | null;
   unit: string | null;
   image_url: string | null;
   is_active: boolean;
@@ -78,6 +81,7 @@ interface RelatedProduct {
   name: string;
   selling_price: number | null;
   category: string | null;
+  sub_category: string | null;
   image_url: string | null;
   short_description: string | null;
   product_web_meta: { slug: string; tagline: string | null; vastu_direction: string[] | null } | null;
@@ -200,7 +204,7 @@ export default function ProductDetailPage() {
           id, slug, tagline, vastu_direction, vastu_benefit,
           placement_note, where_to_use, expected_results, is_published,
           products!inner(id, name, description, short_description, specs, tags,
-                         selling_price, category, unit, image_url, is_active, show_on_website)
+                         selling_price, category, sub_category, unit, image_url, is_active, show_on_website)
         `)
         .eq("slug", slug!)
         .eq("products.is_active", true)
@@ -224,7 +228,7 @@ export default function ProductDetailPage() {
         const { data: directProduct } = await supabase
           .from("products")
           .select(`id, name, description, short_description, specs, tags,
-                   selling_price, category, unit, image_url, is_active, show_on_website`)
+                   selling_price, category, sub_category, unit, image_url, is_active, show_on_website`)
           .eq("id", slug!)
           .eq("is_active", true)
           .eq("show_on_website", true)
@@ -237,6 +241,7 @@ export default function ProductDetailPage() {
             specs: Record<string, unknown> | null;
             tags: string[] | null;
             selling_price: number | null; category: string | null;
+            sub_category: string | null;
             unit: string | null; image_url: string | null; is_active: boolean;
           };
           setProduct({ ...pd, product_web_meta: null });
@@ -246,7 +251,7 @@ export default function ProductDetailPage() {
           if (pd.category) {
             const { data: relData } = await supabase
               .from("products")
-              .select(`id, name, selling_price, category, image_url, short_description,
+              .select(`id, name, selling_price, category, sub_category, image_url, short_description,
                        product_web_meta(slug, tagline, vastu_direction),
                        product_images(url, is_primary, sort_order)`)
               .eq("category", pd.category)
@@ -272,6 +277,7 @@ export default function ProductDetailPage() {
           specs: Record<string, unknown> | null;
           tags: string[] | null;
           selling_price: number | null; category: string | null;
+          sub_category: string | null;
           unit: string | null; image_url: string | null; is_active: boolean;
           show_on_website: boolean;
         };
@@ -302,7 +308,7 @@ export default function ProductDetailPage() {
       if (raw.products.category) {
         const { data: relData } = await supabase
           .from("products")
-          .select(`id, name, selling_price, category, image_url, short_description,
+          .select(`id, name, selling_price, category, sub_category, image_url, short_description,
                    product_web_meta(slug, tagline, vastu_direction),
                    product_images(url, is_primary, sort_order)`)
           .eq("category", raw.products.category)
@@ -431,8 +437,87 @@ export default function ProductDetailPage() {
   // products.image_url so cart entries match what the customer actually saw.
   const cartImageUrl = gallery[0]?.url ?? product.image_url;
 
+  // ── SEO ───────────────────────────────────────────────────────────────
+  // Title: "<Product> — <Subcategory or Category> · Site". Description
+  // prefers tagline, then short_description, then a sensible default.
+  const seoTitle = product.sub_category
+    ? `${product.name} — ${product.sub_category}`
+    : product.category
+    ? `${product.name} — ${product.category}`
+    : product.name;
+  const seoDesc = clampDescription(
+    meta?.tagline ?? product.short_description ?? product.description,
+    `Buy ${product.name} online — authentic ${product.category ?? "Vastu remedy"} curated by Prachi Fulfagar. Pan-India shipping.`,
+  );
+  const seoImage = cartImageUrl ?? null;
+  const origin = typeof window !== "undefined" ? window.location.origin : "";
+  const productUrl = `${origin}/products/${meta?.slug ?? product.id}`;
+
+  // Schema.org Product — drives rich snippets (price, availability) on Google.
+  const productJsonLd: Record<string, unknown> = {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: product.name,
+    description: seoDesc,
+    sku: product.id,
+    ...(product.category ? { category: [product.category, product.sub_category].filter(Boolean).join(" > ") } : {}),
+    ...(seoImage ? { image: seoImage } : {}),
+    brand: { "@type": "Brand", name: SITE_NAME },
+    url: productUrl,
+  };
+  if (hasPrice) {
+    const stockOk = !variantOutOfStock;
+    productJsonLd.offers = {
+      "@type": "Offer",
+      price: displayPrice,
+      priceCurrency: "INR",
+      url: productUrl,
+      availability: stockOk
+        ? "https://schema.org/InStock"
+        : "https://schema.org/OutOfStock",
+      itemCondition: "https://schema.org/NewCondition",
+    };
+  }
+
+  // BreadcrumbList — helps Google show breadcrumbs in SERPs.
+  const breadcrumbItems: { name: string; url: string }[] = [
+    { name: "Home", url: `${origin}/` },
+    { name: "Products", url: `${origin}/products` },
+  ];
+  if (product.category) {
+    breadcrumbItems.push({
+      name: product.category,
+      url: `${origin}/products?category=${encodeURIComponent(product.category)}`,
+    });
+  }
+  if (product.sub_category) {
+    breadcrumbItems.push({
+      name: product.sub_category,
+      url: `${origin}/products?category=${encodeURIComponent(product.category ?? "")}&sub_category=${encodeURIComponent(product.sub_category)}`,
+    });
+  }
+  breadcrumbItems.push({ name: product.name, url: productUrl });
+  const breadcrumbJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: breadcrumbItems.map((b, i) => ({
+      "@type": "ListItem",
+      position: i + 1,
+      name: b.name,
+      item: b.url,
+    })),
+  };
+
   return (
     <Layout>
+      <Seo
+        title={seoTitle}
+        description={seoDesc}
+        type="product"
+        image={seoImage}
+        canonical={`/products/${meta?.slug ?? product.id}`}
+        jsonLd={[productJsonLd, breadcrumbJsonLd]}
+      />
       <div className="min-h-screen relative overflow-hidden">
         {/* Soft celestial backdrop — sun & moon motifs for a Vastu/astrology vibe */}
         <div className="absolute inset-0 bg-celestial opacity-[0.22] pointer-events-none" aria-hidden="true" />
@@ -440,7 +525,7 @@ export default function ProductDetailPage() {
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
 
           {/* Breadcrumb */}
-          <nav className="flex items-center gap-1.5 mb-5 font-body text-xs text-heer-muted">
+          <nav className="flex items-center gap-1.5 mb-5 font-body text-xs text-heer-muted" aria-label="Breadcrumb">
             <Link to="/" className="hover:text-heer-terra transition-colors">Home</Link>
             <ChevronRight className="w-3 h-3" />
             <Link to="/products" className="hover:text-heer-terra transition-colors">Products</Link>
@@ -448,6 +533,17 @@ export default function ProductDetailPage() {
               <>
                 <ChevronRight className="w-3 h-3" />
                 <Link to={`/products?category=${encodeURIComponent(product.category)}`} className="hover:text-heer-terra transition-colors">{product.category}</Link>
+              </>
+            )}
+            {product.sub_category && (
+              <>
+                <ChevronRight className="w-3 h-3" />
+                <Link
+                  to={`/products?category=${encodeURIComponent(product.category ?? "")}&sub_category=${encodeURIComponent(product.sub_category)}`}
+                  className="hover:text-heer-terra transition-colors truncate max-w-[160px]"
+                >
+                  {product.sub_category}
+                </Link>
               </>
             )}
             <ChevronRight className="w-3 h-3" />
@@ -996,6 +1092,7 @@ export default function ProductDetailPage() {
                     tagline={p.product_web_meta?.tagline ?? p.short_description}
                     imageUrl={pickPrimaryImage(p.product_images, p.image_url)}
                     category={p.category}
+                    subCategory={p.sub_category}
                     sellingPrice={p.selling_price}
                     vastuDirection={p.product_web_meta?.vastu_direction}
                   />

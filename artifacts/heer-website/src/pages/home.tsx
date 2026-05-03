@@ -5,6 +5,7 @@ import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/context/AuthContext";
 import { Layout } from "@/components/layout/Layout";
 import { ProductCard } from "@/components/shared/ProductCard";
+import { Seo } from "@/components/shared/Seo";
 import { Button } from "@/components/ui/button";
 
 interface FeaturedProduct {
@@ -12,6 +13,7 @@ interface FeaturedProduct {
   name: string;
   selling_price: number | null;
   category: string | null;
+  sub_category: string | null;
   image_url: string | null;
   short_description: string | null;
   stock_quantity: number | null;
@@ -134,7 +136,7 @@ export default function HomePage() {
     // The explicit filter keeps the query plan predictable and signals intent.
     supabase
       .from("products")
-      .select(`id, name, selling_price, category, image_url, short_description, stock_quantity,
+      .select(`id, name, selling_price, category, sub_category, image_url, short_description, stock_quantity,
                product_web_meta(slug, tagline, vastu_direction),
                product_images(url, is_primary, sort_order)`)
       .eq("is_active", true)
@@ -201,6 +203,10 @@ export default function HomePage() {
 
   return (
     <Layout>
+      <Seo
+        title="Authentic Vastu, Crystal & Feng Shui Remedies"
+        description="Shop authentic Vastu remedies, healing crystals, pyramids, feng shui products, yantras and dowsing tools. Expert-curated by Prachi Fulfagar — Vastu Expert, Palmist & Astrologer. Pan-India shipping."
+      />
 
       {/* ══ HERO ══════════════════════════════════════════════════════════════ */}
       <section className="relative flex items-center overflow-hidden bg-[#F5EDE0]">
@@ -374,6 +380,7 @@ export default function HomePage() {
                   tagline={p.product_web_meta?.tagline ?? p.short_description}
                   imageUrl={pickPrimaryImage(p.product_images, p.image_url)}
                   category={p.category}
+                  subCategory={p.sub_category}
                   sellingPrice={p.selling_price}
                   vastuDirection={p.product_web_meta?.vastu_direction}
                   b2bRate={b2bRates[p.id] ?? null}

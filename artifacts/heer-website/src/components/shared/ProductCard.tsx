@@ -14,6 +14,7 @@ interface ProductCardProps {
   tagline?: string | null;
   imageUrl?: string | null;
   category?: string | null;
+  subCategory?: string | null;
   sellingPrice?: number | null;
   vastuDirection?: string[] | null;
   b2bRate?: number | null;
@@ -33,6 +34,7 @@ export function ProductCard({
   tagline,
   imageUrl,
   category,
+  subCategory,
   sellingPrice,
   vastuDirection,
   b2bRate,
@@ -108,11 +110,11 @@ export function ProductCard({
             </div>
           )}
 
-          {/* Category pill — top left */}
-          {category && (
-            <div className="absolute top-2 left-2">
-              <span className="bg-black/40 backdrop-blur-sm text-white font-accent text-[9px] uppercase tracking-widest px-2 py-0.5 rounded-full">
-                {category}
+          {/* Category pill — top left (sub-category preferred when present) */}
+          {(subCategory || category) && (
+            <div className="absolute top-2 left-2 max-w-[70%]">
+              <span className="inline-block bg-black/40 backdrop-blur-sm text-white font-accent text-[9px] uppercase tracking-widest px-2 py-0.5 rounded-full truncate max-w-full">
+                {subCategory ?? category}
               </span>
             </div>
           )}
