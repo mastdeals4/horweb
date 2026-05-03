@@ -27,9 +27,12 @@ const toastVariants = cva(
   {
     variants: {
       variant: {
-        default: "border bg-background text-foreground",
+        // Solid white card with the brand terra accent border so toasts
+        // are obviously a notification, not floating page text.
+        default:
+          "border border-heer-sand bg-white text-heer-text shadow-xl shadow-black/15 backdrop-blur-0 border-l-4 border-l-heer-terra",
         destructive:
-          "destructive group border-destructive bg-destructive text-destructive-foreground",
+          "destructive group border border-red-200 bg-white text-red-700 shadow-xl shadow-black/15 border-l-4 border-l-red-500",
       },
     },
     defaultVariants: {

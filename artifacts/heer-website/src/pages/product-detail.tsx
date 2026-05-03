@@ -13,6 +13,7 @@ import {
   Headphones,
   Heart,
   Share2,
+  ChevronLeft,
   ChevronRight,
   ShoppingCart,
   Zap,
@@ -97,6 +98,116 @@ interface RelatedProduct {
   short_description: string | null;
   product_web_meta: { slug: string; tagline: string | null; vastu_direction: string[] | null } | null;
   product_images: { url: string; is_primary: boolean; sort_order: number }[] | null;
+}
+
+/**
+ * Horizontal thumbnail strip with overlaid left/right scroll arrows that
+ * appear only when there are more thumbnails than fit in the viewport
+ * (or when the user has scrolled away from an edge). The native scrollbar
+ * is hidden so the arrows are the obvious affordance.
+ */
+function ThumbnailRow({
+  gallery,
+  productName,
+  activeIdx,
+  onSelect,
+}: {
+  gallery: ProductImage[];
+  productName: string;
+  activeIdx: number;
+  onSelect: (i: number) => void;
+}) {
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const [canLeft, setCanLeft] = useState(false);
+  const [canRight, setCanRight] = useState(false);
+
+  const updateArrows = () => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    setCanLeft(el.scrollLeft > 4);
+    setCanRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+  };
+
+  useEffect(() => {
+    updateArrows();
+    const el = scrollerRef.current;
+    if (!el) return;
+    el.addEventListener("scroll", updateArrows, { passive: true });
+    window.addEventListener("resize", updateArrows);
+    return () => {
+      el.removeEventListener("scroll", updateArrows);
+      window.removeEventListener("resize", updateArrows);
+    };
+  }, [gallery.length]);
+
+  // When the active image changes (e.g. via keyboard arrows), keep the
+  // matching thumbnail visible.
+  useEffect(() => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    const child = el.children[activeIdx] as HTMLElement | undefined;
+    child?.scrollIntoView({ behavior: "smooth", inline: "nearest", block: "nearest" });
+  }, [activeIdx]);
+
+  const scrollBy = (dir: 1 | -1) => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    el.scrollBy({ left: dir * Math.max(160, el.clientWidth * 0.7), behavior: "smooth" });
+  };
+
+  return (
+    <div className="relative mt-2">
+      <div
+        ref={scrollerRef}
+        className="flex gap-2 overflow-x-auto pb-1 scroll-smooth [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+        data-testid="row-thumbnails"
+      >
+        {gallery.map((img, i) => (
+          <button
+            key={img.id}
+            type="button"
+            onClick={() => onSelect(i)}
+            className={`shrink-0 w-20 sm:w-[22%] aspect-square bg-white rounded-xl border-2 overflow-hidden transition-all ${
+              i === activeIdx
+                ? "border-heer-terra"
+                : "border-heer-sand opacity-60 hover:opacity-100"
+            }`}
+            aria-label={`View image ${i + 1}`}
+            data-testid={`thumbnail-${i}`}
+          >
+            <img
+              src={img.url}
+              alt={img.alt_text ?? `${productName} image ${i + 1}`}
+              className="w-full h-full object-cover"
+            />
+          </button>
+        ))}
+      </div>
+
+      {canLeft && (
+        <button
+          type="button"
+          onClick={() => scrollBy(-1)}
+          aria-label="Scroll thumbnails left"
+          data-testid="thumbnails-scroll-left"
+          className="absolute left-1 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full bg-white border border-heer-sand shadow-md flex items-center justify-center text-heer-text hover:text-heer-terra hover:border-heer-terra/50 transition-colors"
+        >
+          <ChevronLeft className="w-4 h-4" />
+        </button>
+      )}
+      {canRight && (
+        <button
+          type="button"
+          onClick={() => scrollBy(1)}
+          aria-label="Scroll thumbnails right"
+          data-testid="thumbnails-scroll-right"
+          className="absolute right-1 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full bg-white border border-heer-sand shadow-md flex items-center justify-center text-heer-text hover:text-heer-terra hover:border-heer-terra/50 transition-colors"
+        >
+          <ChevronRight className="w-4 h-4" />
+        </button>
+      )}
+    </div>
+  );
 }
 
 function pickPrimaryImage(
@@ -743,30 +854,16 @@ export default function ProductDetailPage() {
                 </div>
               </div>
 
-              {/* Thumbnail row — only render when there are 2+ real images. */}
+              {/* Thumbnail row — only render when there are 2+ real images.
+                  Wrapped in a relative container so we can overlay scroll
+                  arrows when there are more thumbnails than fit on-screen. */}
               {gallery.length > 1 && (
-                <div className="flex gap-2 overflow-x-auto pb-1" data-testid="row-thumbnails">
-                  {gallery.map((img, i) => (
-                    <button
-                      key={img.id}
-                      type="button"
-                      onClick={() => setActiveImageIdx(i)}
-                      className={`shrink-0 w-20 sm:w-[22%] aspect-square bg-white rounded-xl border-2 overflow-hidden transition-all ${
-                        i === activeImageIdx
-                          ? "border-heer-terra"
-                          : "border-heer-sand opacity-60 hover:opacity-100"
-                      }`}
-                      aria-label={`View image ${i + 1}`}
-                      data-testid={`thumbnail-${i}`}
-                    >
-                      <img
-                        src={img.url}
-                        alt={img.alt_text ?? `${product.name} image ${i + 1}`}
-                        className="w-full h-full object-cover"
-                      />
-                    </button>
-                  ))}
-                </div>
+                <ThumbnailRow
+                  gallery={gallery}
+                  productName={product.name}
+                  activeIdx={activeImageIdx}
+                  onSelect={setActiveImageIdx}
+                />
               )}
             </div>
 
