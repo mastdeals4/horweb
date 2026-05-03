@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Minus, Plus, Trash2, ShoppingBag, ArrowRight, Package, ShieldCheck, Loader2, CheckCircle, AlertTriangle } from "lucide-react";
+import { Minus, Plus, Trash2, ShoppingBag, ArrowRight, Package, ShieldCheck, Loader2, CheckCircle, AlertTriangle, Tag, ChevronDown, ChevronUp } from "lucide-react";
 import { useCart } from "@/context/CartContext";
 import { useAuth } from "@/context/AuthContext";
 import { useShoppingMode } from "@/context/ShoppingModeContext";
@@ -35,13 +35,12 @@ export function CartDrawer() {
   const [pincode, setPincode] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
   const [result, setResult] = useState<CheckoutResult | null>(null);
+  const [expandedBundles, setExpandedBundles] = useState<Record<string, boolean>>({});
 
-  // Reset step when cart re-opens.
   useEffect(() => {
     if (isOpen) setStep("cart");
   }, [isOpen]);
 
-  // Prefill from profile when entering checkout.
   useEffect(() => {
     if (step === "details") {
       setName((curr) => curr || profile?.name || user?.email?.split("@")[0] || "");
@@ -57,7 +56,6 @@ export function CartDrawer() {
   function handleContinueToDetails() {
     setErrorMessage("");
     if (!user) {
-      // Send the user to login, then back to the cart.
       closeCart();
       navigate("/login", { state: { from: "/products" } });
       return;
@@ -80,16 +78,14 @@ export function CartDrawer() {
 
     setStep("processing");
 
-    // The server prices the cart authoritatively from the products table —
-    // we only send product_id + quantity. The client unit_price is for UI only.
-    const apiItems = items.map((it) => ({
-      product_id: it.productId,
-      quantity: it.quantity,
-    }));
+    // Server prices authoritatively. Each line is either a product or a
+    // bundle reference — never both. The server expands bundles itself.
+    const apiItems = items.map((it) =>
+      it.kind === "bundle"
+        ? { bundle_id: it.id, quantity: it.quantity }
+        : { product_id: it.id, quantity: it.quantity },
+    );
 
-    // The checkout endpoints require a valid Supabase JWT — the server
-    // derives the authoritative customer_id from the token, never from
-    // the body.
     const { data: sessionData } = await supabase.auth.getSession();
     const accessToken = sessionData.session?.access_token;
     if (!accessToken) {
@@ -103,7 +99,6 @@ export function CartDrawer() {
     };
 
     try {
-      // 1. Create Razorpay order on the server.
       const orderRes = await fetch("/api/razorpay/order", {
         method: "POST",
         headers: authHeaders,
@@ -123,7 +118,6 @@ export function CartDrawer() {
         currency: string;
       };
 
-      // 2. Open Razorpay checkout modal.
       await new Promise<void>((resolve, reject) => {
         let settled = false;
 
@@ -156,14 +150,7 @@ export function CartDrawer() {
                   razorpay_payment_id: resp.razorpay_payment_id,
                   razorpay_signature: resp.razorpay_signature,
                   items: apiItems,
-                  customer: {
-                    name,
-                    phone,
-                    address,
-                    city,
-                    state,
-                    pincode,
-                  },
+                  customer: { name, phone, address, city, state, pincode },
                 }),
               });
 
@@ -213,7 +200,6 @@ export function CartDrawer() {
           </SheetDescription>
         </SheetHeader>
 
-        {/* ── CART STEP ─────────────────────────────────────────────── */}
         {step === "cart" && (
           <>
             <div className="flex-1 overflow-y-auto px-5 py-4" data-testid="cart-items-list">
@@ -236,79 +222,115 @@ export function CartDrawer() {
                 </div>
               ) : (
                 <ul className="space-y-3">
-                  {items.map((it) => (
-                    <li
-                      key={it.productId}
-                      className="flex gap-3 bg-white border border-heer-sand rounded-xl p-3"
-                      data-testid={`cart-item-${it.productId}`}
-                    >
-                      <Link
-                        to={`/products/${it.slug}`}
-                        onClick={closeCart}
-                        className="w-16 h-16 shrink-0 rounded-lg overflow-hidden bg-heer-stone/60 border border-heer-sand"
+                  {items.map((it) => {
+                    const isBundle = it.kind === "bundle";
+                    const detailHref = isBundle ? `/bundles/${it.slug}` : `/products/${it.slug}`;
+                    const expanded = !!expandedBundles[it.key];
+                    return (
+                      <li
+                        key={it.key}
+                        className="bg-white border border-heer-sand rounded-xl p-3"
+                        data-testid={`cart-item-${it.id}`}
                       >
-                        {it.imageUrl ? (
-                          <img src={it.imageUrl} alt={it.name} className="w-full h-full object-cover" />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center">
-                            <Package className="w-5 h-5 text-heer-sand" />
-                          </div>
-                        )}
-                      </Link>
-                      <div className="flex-1 min-w-0 flex flex-col">
-                        <Link
-                          to={`/products/${it.slug}`}
-                          onClick={closeCart}
-                          className="font-accent text-sm text-heer-text font-medium leading-snug line-clamp-2 hover:text-heer-terra"
-                        >
-                          {it.name}
-                        </Link>
-                        <p className="font-body text-xs text-heer-muted mt-0.5">
-                          ₹{it.unitPrice.toLocaleString("en-IN")}
-                          {it.unit ? ` / ${it.unit}` : ""}
-                        </p>
-                        <div className="flex items-center justify-between mt-2">
-                          <div className="flex items-center gap-1 border border-heer-sand rounded-lg overflow-hidden">
-                            <button
-                              onClick={() => setQuantity(it.productId, it.quantity - 1)}
-                              className="w-7 h-7 flex items-center justify-center hover:bg-heer-stone/70 transition-colors"
-                              aria-label="Decrease quantity"
-                              data-testid={`button-qty-decrease-${it.productId}`}
-                            >
-                              <Minus className="w-3 h-3" />
-                            </button>
-                            <span
-                              className="w-7 text-center font-accent text-sm text-heer-text"
-                              data-testid={`text-qty-${it.productId}`}
-                            >
-                              {it.quantity}
-                            </span>
-                            <button
-                              onClick={() => setQuantity(it.productId, it.quantity + 1)}
-                              className="w-7 h-7 flex items-center justify-center hover:bg-heer-stone/70 transition-colors"
-                              aria-label="Increase quantity"
-                              data-testid={`button-qty-increase-${it.productId}`}
-                            >
-                              <Plus className="w-3 h-3" />
-                            </button>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <span className="font-heading text-sm text-heer-terra font-semibold" data-testid={`text-line-total-${it.productId}`}>
-                              ₹{(it.unitPrice * it.quantity).toLocaleString("en-IN")}
-                            </span>
-                            <button
-                              onClick={() => removeItem(it.productId)}
-                              className="text-heer-muted hover:text-red-500 p-1 rounded-md hover:bg-red-50 transition-colors"
-                              aria-label="Remove item"
-                              data-testid={`button-remove-${it.productId}`}
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                        <div className="flex gap-3">
+                          <Link
+                            to={detailHref}
+                            onClick={closeCart}
+                            className="w-16 h-16 shrink-0 rounded-lg overflow-hidden bg-heer-stone/60 border border-heer-sand"
+                          >
+                            {it.imageUrl ? (
+                              <img src={it.imageUrl} alt={it.name} className="w-full h-full object-cover" />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center">
+                                <Package className="w-5 h-5 text-heer-sand" />
+                              </div>
+                            )}
+                          </Link>
+                          <div className="flex-1 min-w-0 flex flex-col">
+                            <div className="flex items-start gap-1.5">
+                              {isBundle && (
+                                <span className="bg-heer-gold/15 text-heer-gold text-[9px] font-accent font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded shrink-0 mt-0.5 inline-flex items-center gap-0.5">
+                                  <Tag className="w-2.5 h-2.5" /> Combo
+                                </span>
+                              )}
+                              <Link
+                                to={detailHref}
+                                onClick={closeCart}
+                                className="font-accent text-sm text-heer-text font-medium leading-snug line-clamp-2 hover:text-heer-terra"
+                              >
+                                {it.name}
+                              </Link>
+                            </div>
+                            <p className="font-body text-xs text-heer-muted mt-0.5">
+                              ₹{it.unitPrice.toLocaleString("en-IN")}
+                              {it.unit ? ` / ${it.unit}` : ""}
+                            </p>
+                            <div className="flex items-center justify-between mt-2">
+                              <div className="flex items-center gap-1 border border-heer-sand rounded-lg overflow-hidden">
+                                <button
+                                  onClick={() => setQuantity(it.key, it.quantity - 1)}
+                                  className="w-7 h-7 flex items-center justify-center hover:bg-heer-stone/70 transition-colors"
+                                  aria-label="Decrease quantity"
+                                  data-testid={`button-qty-decrease-${it.id}`}
+                                >
+                                  <Minus className="w-3 h-3" />
+                                </button>
+                                <span
+                                  className="w-7 text-center font-accent text-sm text-heer-text"
+                                  data-testid={`text-qty-${it.id}`}
+                                >
+                                  {it.quantity}
+                                </span>
+                                <button
+                                  onClick={() => setQuantity(it.key, it.quantity + 1)}
+                                  className="w-7 h-7 flex items-center justify-center hover:bg-heer-stone/70 transition-colors"
+                                  aria-label="Increase quantity"
+                                  data-testid={`button-qty-increase-${it.id}`}
+                                >
+                                  <Plus className="w-3 h-3" />
+                                </button>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <span className="font-heading text-sm text-heer-terra font-semibold" data-testid={`text-line-total-${it.id}`}>
+                                  ₹{(it.unitPrice * it.quantity).toLocaleString("en-IN")}
+                                </span>
+                                <button
+                                  onClick={() => removeItem(it.key)}
+                                  className="text-heer-muted hover:text-red-500 p-1 rounded-md hover:bg-red-50 transition-colors"
+                                  aria-label="Remove item"
+                                  data-testid={`button-remove-${it.id}`}
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    </li>
-                  ))}
+                        {/* Expandable bundle contents */}
+                        {isBundle && it.bundleItems && it.bundleItems.length > 0 && (
+                          <div className="mt-2 pt-2 border-t border-heer-sand/50">
+                            <button
+                              onClick={() => setExpandedBundles((prev) => ({ ...prev, [it.key]: !expanded }))}
+                              className="flex items-center gap-1 text-[11px] font-accent text-heer-muted hover:text-heer-terra"
+                              data-testid={`button-bundle-toggle-${it.id}`}
+                            >
+                              {expanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                              {expanded ? "Hide" : "View"} {it.bundleItems.length} item{it.bundleItems.length === 1 ? "" : "s"} in this combo
+                            </button>
+                            {expanded && (
+                              <ul className="mt-1.5 space-y-1 ml-3 border-l border-heer-sand/60 pl-2">
+                                {it.bundleItems.map((bi) => (
+                                  <li key={bi.product_id} className="font-body text-[11px] text-heer-text/75">
+                                    × {bi.quantity} — {bi.product_name}
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </div>
@@ -350,13 +372,8 @@ export function CartDrawer() {
           </>
         )}
 
-        {/* ── DETAILS / CHECKOUT FORM ───────────────────────────────── */}
         {step === "details" && (
-          <form
-            onSubmit={handleCheckout}
-            className="flex-1 flex flex-col min-h-0"
-            data-testid="form-checkout"
-          >
+          <form onSubmit={handleCheckout} className="flex-1 flex flex-col min-h-0" data-testid="form-checkout">
             <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
               <div className="bg-heer-cream-alt/50 border border-heer-sand rounded-lg p-3 flex items-start gap-2">
                 <ShieldCheck className="w-4 h-4 text-heer-green mt-0.5 shrink-0" />
@@ -376,13 +393,7 @@ export function CartDrawer() {
                   <Input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} required data-testid="input-checkout-phone" />
                 </Field>
                 <Field label="Delivery Address *">
-                  <Textarea
-                    value={address}
-                    onChange={(e) => setAddress(e.target.value)}
-                    rows={2}
-                    required
-                    data-testid="input-checkout-address"
-                  />
+                  <Textarea value={address} onChange={(e) => setAddress(e.target.value)} rows={2} required data-testid="input-checkout-address" />
                 </Field>
                 <div className="grid grid-cols-2 gap-3">
                   <Field label="City *">
@@ -393,14 +404,7 @@ export function CartDrawer() {
                   </Field>
                 </div>
                 <Field label="Pincode *">
-                  <Input
-                    value={pincode}
-                    onChange={(e) => setPincode(e.target.value)}
-                    inputMode="numeric"
-                    pattern="[0-9]{6}"
-                    required
-                    data-testid="input-checkout-pincode"
-                  />
+                  <Input value={pincode} onChange={(e) => setPincode(e.target.value)} inputMode="numeric" pattern="[0-9]{6}" required data-testid="input-checkout-pincode" />
                 </Field>
               </div>
 
@@ -418,28 +422,14 @@ export function CartDrawer() {
               </div>
 
               {errorMessage && (
-                <p className="text-sm text-red-600 font-body" data-testid="text-checkout-error">
-                  {errorMessage}
-                </p>
+                <p className="text-sm text-red-600 font-body" data-testid="text-checkout-error">{errorMessage}</p>
               )}
             </div>
 
             <SheetFooter>
               <div className="flex gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setStep("cart")}
-                  className="flex-1"
-                  data-testid="button-checkout-back"
-                >
-                  Back
-                </Button>
-                <Button
-                  type="submit"
-                  className="flex-1 bg-heer-terra hover:bg-heer-terra-dark text-white"
-                  data-testid="button-pay-now"
-                >
+                <Button type="button" variant="outline" onClick={() => setStep("cart")} className="flex-1" data-testid="button-checkout-back">Back</Button>
+                <Button type="submit" className="flex-1 bg-heer-terra hover:bg-heer-terra-dark text-white" data-testid="button-pay-now">
                   Pay ₹{subtotal.toLocaleString("en-IN")}
                 </Button>
               </div>
@@ -447,18 +437,14 @@ export function CartDrawer() {
           </form>
         )}
 
-        {/* ── PROCESSING ────────────────────────────────────────────── */}
         {step === "processing" && (
           <div className="flex-1 flex flex-col items-center justify-center gap-3 px-6 py-12 text-center">
             <Loader2 className="w-10 h-10 text-heer-terra animate-spin" />
             <p className="font-heading text-heer-text">Opening secure payment…</p>
-            <p className="font-body text-sm text-heer-muted">
-              Don't refresh or close this window.
-            </p>
+            <p className="font-body text-sm text-heer-muted">Don't refresh or close this window.</p>
           </div>
         )}
 
-        {/* ── SUCCESS ───────────────────────────────────────────────── */}
         {step === "success" && (
           <div className="flex-1 flex flex-col items-center justify-center gap-4 px-6 py-12 text-center">
             <div className="w-16 h-16 bg-emerald-100 rounded-full flex items-center justify-center">
@@ -475,20 +461,15 @@ export function CartDrawer() {
             </p>
             <div className="flex gap-2 w-full mt-2">
               <Button asChild variant="outline" className="flex-1" onClick={() => closeCart()} data-testid="button-success-account">
-                <Link to="/account">My Orders</Link>
+                <Link to={result?.sales_order_id ? `/account/orders/${result.sales_order_id}` : "/account"}>View Order</Link>
               </Button>
-              <Button
-                className="flex-1 bg-heer-terra hover:bg-heer-terra-dark text-white"
-                onClick={() => closeCart()}
-                data-testid="button-success-continue"
-              >
+              <Button className="flex-1 bg-heer-terra hover:bg-heer-terra-dark text-white" onClick={() => closeCart()} data-testid="button-success-continue">
                 Continue Shopping
               </Button>
             </div>
           </div>
         )}
 
-        {/* ── ERROR ─────────────────────────────────────────────────── */}
         {step === "error" && (
           <div className="flex-1 flex flex-col items-center justify-center gap-4 px-6 py-12 text-center">
             <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center">
@@ -501,21 +482,8 @@ export function CartDrawer() {
               </p>
             </div>
             <div className="flex gap-2 w-full mt-2">
-              <Button
-                variant="outline"
-                className="flex-1"
-                onClick={() => setStep("cart")}
-                data-testid="button-error-back"
-              >
-                Back to Cart
-              </Button>
-              <Button
-                className="flex-1 bg-heer-terra hover:bg-heer-terra-dark text-white"
-                onClick={() => setStep("details")}
-                data-testid="button-error-retry"
-              >
-                Try Again
-              </Button>
+              <Button variant="outline" className="flex-1" onClick={() => setStep("cart")} data-testid="button-error-back">Back to Cart</Button>
+              <Button className="flex-1 bg-heer-terra hover:bg-heer-terra-dark text-white" onClick={() => setStep("details")} data-testid="button-error-retry">Try Again</Button>
             </div>
           </div>
         )}

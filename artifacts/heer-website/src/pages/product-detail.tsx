@@ -619,7 +619,8 @@ export default function ProductDetailPage() {
                       variant="outline"
                       onClick={() => {
                         addItem({
-                          productId: product.id,
+                          kind: "product",
+                          id: product.id,
                           name: product.name,
                           imageUrl: cartImageUrl,
                           unit: product.unit,
@@ -639,7 +640,8 @@ export default function ProductDetailPage() {
                       size="lg"
                       onClick={() => {
                         addItem({
-                          productId: product.id,
+                          kind: "product",
+                          id: product.id,
                           name: product.name,
                           imageUrl: cartImageUrl,
                           unit: product.unit,

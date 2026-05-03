@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { ShoppingModeProvider, useSiteStatus } from "@/context/ShoppingModeContext";
 import { AuthProvider } from "@/context/AuthContext";
 import { CartProvider } from "@/context/CartContext";
+import { WishlistProvider } from "@/context/WishlistContext";
 import { CartDrawer } from "@/components/shared/CartDrawer";
 
 const queryClient = new QueryClient();
@@ -15,9 +16,13 @@ const MaintenancePage = lazy(() => import("@/pages/maintenance"));
 const HomePage = lazy(() => import("@/pages/home"));
 const ProductsPage = lazy(() => import("@/pages/products"));
 const ProductDetailPage = lazy(() => import("@/pages/product-detail"));
+const BundlesPage = lazy(() => import("@/pages/bundles"));
+const BundleDetailPage = lazy(() => import("@/pages/bundle-detail"));
+const WishlistPage = lazy(() => import("@/pages/wishlist"));
 const VastuGuidePage = lazy(() => import("@/pages/vastu-guide"));
 const LoginPage = lazy(() => import("@/pages/login"));
 const AccountPage = lazy(() => import("@/pages/account"));
+const OrderDetailPage = lazy(() => import("@/pages/order-detail"));
 const AdminSettingsPage = lazy(() => import("@/pages/admin-settings"));
 const ContactPage = lazy(() => import("@/pages/contact"));
 const PrivacyPolicyPage = lazy(() => import("@/pages/privacy-policy"));
@@ -44,9 +49,13 @@ function AppRoutes() {
         <Route path="/" element={<HomePage />} />
         <Route path="/products" element={<ProductsPage />} />
         <Route path="/products/:slug" element={<ProductDetailPage />} />
+        <Route path="/bundles" element={<BundlesPage />} />
+        <Route path="/bundles/:slug" element={<BundleDetailPage />} />
+        <Route path="/wishlist" element={<WishlistPage />} />
         <Route path="/vastu-guide" element={<VastuGuidePage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/account" element={<AccountPage />} />
+        <Route path="/account/orders/:id" element={<OrderDetailPage />} />
         <Route path="/admin/settings" element={<AdminSettingsPage />} />
         <Route path="/contact" element={<ContactPage />} />
         <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
@@ -62,8 +71,6 @@ function AppRoutes() {
 function SiteShell() {
   const { websiteOpen, loading } = useSiteStatus();
 
-  // While the maintenance flag is loading we render the page loader rather
-  // than briefly flashing the real site or the maintenance page.
   if (loading) return <PageLoader />;
 
   if (!websiteOpen) {
@@ -76,8 +83,10 @@ function SiteShell() {
 
   return (
     <CartProvider>
-      <AppRoutes />
-      <CartDrawer />
+      <WishlistProvider>
+        <AppRoutes />
+        <CartDrawer />
+      </WishlistProvider>
     </CartProvider>
   );
 }

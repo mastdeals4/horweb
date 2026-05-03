@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, Shield, Star, Truck, Headphones, Sparkles, CheckCircle } from "lucide-react";
+import { ArrowRight, Shield, Star, Truck, Headphones, Sparkles, CheckCircle, Tag, Package } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/context/AuthContext";
 import { Layout } from "@/components/layout/Layout";
@@ -14,8 +14,20 @@ interface FeaturedProduct {
   category: string | null;
   image_url: string | null;
   short_description: string | null;
+  stock_quantity: number | null;
   product_web_meta: { slug: string; tagline: string | null; vastu_direction: string[] | null } | null;
   product_images: { url: string; is_primary: boolean; sort_order: number }[] | null;
+}
+
+interface FeaturedBundle {
+  id: string;
+  name: string;
+  slug: string;
+  short_description: string | null;
+  image_url: string | null;
+  bundle_price: number;
+  mrp: number | null;
+  product_bundle_items: { id: string }[] | null;
 }
 
 // Pick the best display image: primary first, then lowest sort_order, then
@@ -113,6 +125,7 @@ export default function HomePage() {
   const [products, setProducts] = useState<FeaturedProduct[]>([]);
   const [b2bRates, setB2bRates] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
+  const [bundles, setBundles] = useState<FeaturedBundle[]>([]);
 
   const isB2B = profile?.category === "B2B";
 
@@ -121,20 +134,41 @@ export default function HomePage() {
     // The explicit filter keeps the query plan predictable and signals intent.
     supabase
       .from("products")
-      .select(`id, name, selling_price, category, image_url, short_description,
+      .select(`id, name, selling_price, category, image_url, short_description, stock_quantity,
                product_web_meta(slug, tagline, vastu_direction),
                product_images(url, is_primary, sort_order)`)
       .eq("is_active", true)
       .eq("show_on_website", true)
-      .limit(8)
+      .limit(12)
       .then(({ data }) => {
         const rows = (data as unknown as FeaturedProduct[]) ?? [];
         // Show products that have *any* image (gallery or legacy image_url).
-        const visible = rows.filter(
-          (p) => (p.product_images && p.product_images.length > 0) || p.image_url,
-        );
+        // Cap at 8 cards for the rail.
+        const visible = rows
+          .filter((p) => (p.product_images && p.product_images.length > 0) || p.image_url)
+          .slice(0, 8);
         setProducts(visible);
         setLoading(false);
+      });
+  }, []);
+
+  // Featured bundles rail — same gating rules the API uses.
+  useEffect(() => {
+    const today = new Date().toISOString();
+    supabase
+      .from("product_bundles")
+      .select("id, name, slug, short_description, image_url, bundle_price, mrp, sort_order, valid_from, valid_to, product_bundle_items(id)")
+      .eq("is_active", true)
+      .eq("show_on_website", true)
+      .order("sort_order", { ascending: true })
+      .order("name", { ascending: true })
+      .limit(6)
+      .then(({ data }) => {
+        const rows = (data as unknown as (FeaturedBundle & { valid_from: string | null; valid_to: string | null })[]) ?? [];
+        const visible = rows.filter(
+          (b) => (!b.valid_from || b.valid_from <= today) && (!b.valid_to || b.valid_to >= today),
+        );
+        setBundles(visible.slice(0, 4));
       });
   }, []);
 
@@ -343,6 +377,7 @@ export default function HomePage() {
                   sellingPrice={p.selling_price}
                   vastuDirection={p.product_web_meta?.vastu_direction}
                   b2bRate={b2bRates[p.id] ?? null}
+                  stockQuantity={p.stock_quantity}
                 />
               ))}
             </div>
@@ -355,6 +390,79 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* ══ FEATURED COMBOS RAIL ═════════════════════════════════════════════ */}
+      {bundles.length > 0 && (
+        <section className="py-14 bg-gradient-to-br from-heer-terra/5 via-heer-cream-alt to-heer-stone/30 border-y border-heer-sand">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="flex items-end justify-between mb-7 flex-wrap gap-3">
+              <div>
+                <div className="flex items-center gap-3 mb-1">
+                  <span className="w-6 h-px bg-heer-terra/60" />
+                  <span className="font-accent text-[10px] uppercase tracking-[0.22em] text-heer-terra font-semibold">Curated Combos</span>
+                </div>
+                <h2 className="font-heading text-3xl text-heer-text">Combo Offers</h2>
+                <p className="font-body text-heer-muted text-sm mt-1">Hand-picked Vastu sets at special pricing.</p>
+              </div>
+              <Button asChild variant="outline" size="sm" className="border-heer-terra/30 text-heer-terra hover:bg-heer-terra/5 font-accent text-xs gap-1.5" data-testid="button-view-all-bundles">
+                <Link to="/bundles">View All Combos <ArrowRight className="w-3.5 h-3.5" /></Link>
+              </Button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" data-testid="grid-featured-bundles">
+              {bundles.map((b) => {
+                const itemCount = b.product_bundle_items?.length ?? 0;
+                const savePct = b.mrp && b.mrp > b.bundle_price
+                  ? Math.round(((b.mrp - b.bundle_price) / b.mrp) * 100)
+                  : 0;
+                return (
+                  <Link
+                    key={b.id}
+                    to={`/bundles/${b.slug}`}
+                    className="group bg-white border border-heer-sand rounded-2xl overflow-hidden hover:border-heer-terra/40 hover:shadow-[0_8px_28px_rgba(192,92,50,0.12)] transition-all"
+                    data-testid={`card-featured-bundle-${b.id}`}
+                  >
+                    <div className="aspect-[4/3] bg-heer-stone/50 relative overflow-hidden">
+                      {b.image_url ? (
+                        <img src={b.image_url} alt={b.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center">
+                          <Package className="w-10 h-10 text-heer-sand" />
+                        </div>
+                      )}
+                      <div className="absolute top-2 left-2 flex gap-1.5 flex-wrap">
+                        <span className="bg-heer-terra text-white text-[9px] font-accent font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full shadow-sm inline-flex items-center gap-1">
+                          <Tag className="w-2.5 h-2.5" /> Combo · {itemCount}
+                        </span>
+                        {savePct > 0 && (
+                          <span className="bg-heer-gold text-white text-[9px] font-accent font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full shadow-sm">
+                            Save {savePct}%
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <div className="p-3.5">
+                      <h3 className="font-heading text-heer-text text-sm font-semibold leading-snug group-hover:text-heer-terra transition-colors line-clamp-2 min-h-[2.5em]">
+                        {b.name}
+                      </h3>
+                      <div className="flex items-baseline gap-2 mt-2">
+                        <p className="font-heading text-heer-terra text-base font-bold">
+                          ₹{b.bundle_price.toLocaleString("en-IN")}
+                        </p>
+                        {b.mrp && b.mrp > b.bundle_price && (
+                          <span className="font-body text-xs text-heer-muted line-through">
+                            ₹{b.mrp.toLocaleString("en-IN")}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* ══ VASTU DIRECTIONS ═════════════════════════════════════════════════ */}
       <section className="py-16 bg-heer-cream relative overflow-hidden">

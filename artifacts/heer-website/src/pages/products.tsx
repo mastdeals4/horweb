@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { useSearchParams, Link } from "react-router-dom";
 import { Search, SlidersHorizontal, X, ChevronDown, ChevronUp } from "lucide-react";
 import { supabase } from "@/lib/supabase";
@@ -19,6 +19,8 @@ interface Product {
   category: string | null;
   image_url: string | null;
   short_description: string | null;
+  stock_quantity: number | null;
+  created_at: string | null;
   product_web_meta: {
     slug: string;
     tagline: string | null;
@@ -27,6 +29,17 @@ interface Product {
   } | null;
   product_images: { url: string; is_primary: boolean; sort_order: number }[] | null;
 }
+
+type SortKey = "featured" | "name-asc" | "name-desc" | "price-asc" | "price-desc" | "newest";
+
+const SORT_OPTIONS: { value: SortKey; label: string }[] = [
+  { value: "featured", label: "Featured" },
+  { value: "name-asc", label: "Name: A → Z" },
+  { value: "name-desc", label: "Name: Z → A" },
+  { value: "price-asc", label: "Price: Low → High" },
+  { value: "price-desc", label: "Price: High → Low" },
+  { value: "newest", label: "Newest First" },
+];
 
 function pickPrimaryImage(
   images: { url: string; is_primary: boolean; sort_order: number }[] | null | undefined,
@@ -83,6 +96,11 @@ export default function ProductsPage() {
   const selectedCategories = searchParams.getAll("category");
   const selectedDirections = searchParams.getAll("direction");
   const selectedBenefits = searchParams.getAll("benefit");
+  const sort = (searchParams.get("sort") as SortKey | null) ?? "featured";
+  const minPriceRaw = searchParams.get("min") ?? "";
+  const maxPriceRaw = searchParams.get("max") ?? "";
+  const minPrice = minPriceRaw ? Number(minPriceRaw) : null;
+  const maxPrice = maxPriceRaw ? Number(maxPriceRaw) : null;
 
   const updateFilter = useCallback(
     (key: string, value: string, checked: boolean) => {
@@ -105,14 +123,26 @@ export default function ProductsPage() {
     selectedCategories.length > 0 ||
     selectedDirections.length > 0 ||
     selectedBenefits.length > 0 ||
-    search.trim().length > 0;
+    search.trim().length > 0 ||
+    minPrice != null ||
+    maxPrice != null;
+
+  const setSingleParam = useCallback(
+    (key: string, value: string | null) => {
+      const np = new URLSearchParams(searchParams);
+      if (value && value.length > 0) np.set(key, value);
+      else np.delete(key);
+      setSearchParams(np, { replace: true });
+    },
+    [searchParams, setSearchParams],
+  );
 
   useEffect(() => {
     async function fetchProducts() {
       setLoading(true);
       let query = supabase
         .from("products")
-        .select(`id, name, selling_price, category, image_url, short_description,
+        .select(`id, name, selling_price, category, image_url, short_description, stock_quantity, created_at,
                  product_web_meta(slug, tagline, vastu_direction, vastu_benefit),
                  product_images(url, is_primary, sort_order)`)
         .eq("is_active", true)
@@ -145,7 +175,7 @@ export default function ProductsPage() {
       setLoading(false);
     }
     fetchProducts();
-  }, [searchParams, search]);
+  }, [searchParams.toString(), search]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Fetch B2B rate cards for the visible products (only for B2B customers).
   useEffect(() => {
@@ -174,7 +204,62 @@ export default function ProductsPage() {
     };
   }, [isB2B, profile?.id, products]);
 
-  const activeFilterCount = selectedCategories.length + selectedDirections.length + selectedBenefits.length;
+  const activeFilterCount =
+    selectedCategories.length +
+    selectedDirections.length +
+    selectedBenefits.length +
+    (minPrice != null ? 1 : 0) +
+    (maxPrice != null ? 1 : 0);
+
+  // Apply price filter + sort client-side using the effective price (B2B rate
+  // when present, otherwise selling_price).
+  const visibleProducts = useMemo(() => {
+    const effectivePrice = (p: Product) => {
+      const r = b2bRates[p.id];
+      if (typeof r === "number" && r > 0) return r;
+      return p.selling_price;
+    };
+    let list = products.slice();
+    if (minPrice != null || maxPrice != null) {
+      list = list.filter((p) => {
+        const ep = effectivePrice(p);
+        if (ep == null) return false;
+        if (minPrice != null && ep < minPrice) return false;
+        if (maxPrice != null && ep > maxPrice) return false;
+        return true;
+      });
+    }
+    const stockRank = (p: Product) =>
+      typeof p.stock_quantity === "number" && p.stock_quantity <= 0 ? 1 : 0;
+    list.sort((a, b) => {
+      // Always push out-of-stock to the bottom regardless of sort key.
+      const sa = stockRank(a), sb = stockRank(b);
+      if (sa !== sb) return sa - sb;
+      switch (sort) {
+        case "name-asc": return a.name.localeCompare(b.name);
+        case "name-desc": return b.name.localeCompare(a.name);
+        case "price-asc": {
+          const pa = effectivePrice(a) ?? Number.POSITIVE_INFINITY;
+          const pb = effectivePrice(b) ?? Number.POSITIVE_INFINITY;
+          return pa - pb;
+        }
+        case "price-desc": {
+          const pa = effectivePrice(a) ?? Number.NEGATIVE_INFINITY;
+          const pb = effectivePrice(b) ?? Number.NEGATIVE_INFINITY;
+          return pb - pa;
+        }
+        case "newest": {
+          const ta = a.created_at ? Date.parse(a.created_at) : 0;
+          const tb = b.created_at ? Date.parse(b.created_at) : 0;
+          return tb - ta;
+        }
+        case "featured":
+        default:
+          return a.name.localeCompare(b.name);
+      }
+    });
+    return list;
+  }, [products, b2bRates, sort, minPrice, maxPrice]);
 
   function Sidebar() {
     return (
@@ -209,6 +294,31 @@ export default function ProductsPage() {
               </Label>
             </div>
           ))}
+        </FilterSection>
+
+        <FilterSection title="Price (₹)" defaultOpen={true}>
+          <div className="grid grid-cols-2 gap-2">
+            <Input
+              type="number"
+              inputMode="numeric"
+              min={0}
+              placeholder="Min"
+              value={minPriceRaw}
+              onChange={(e) => setSingleParam("min", e.target.value ? String(Math.max(0, Number(e.target.value))) : null)}
+              className="h-9 text-sm"
+              data-testid="input-price-min"
+            />
+            <Input
+              type="number"
+              inputMode="numeric"
+              min={0}
+              placeholder="Max"
+              value={maxPriceRaw}
+              onChange={(e) => setSingleParam("max", e.target.value ? String(Math.max(0, Number(e.target.value))) : null)}
+              className="h-9 text-sm"
+              data-testid="input-price-max"
+            />
+          </div>
         </FilterSection>
 
         <FilterSection title="Benefit" defaultOpen={false}>
@@ -383,25 +493,54 @@ export default function ProductsPage() {
               </div>
             ) : (
               <>
-                <p className="font-body text-heer-muted text-sm mb-4" data-testid="text-product-count">
-                  {products.length} product{products.length !== 1 ? "s" : ""} found
-                </p>
-                <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4" data-testid="grid-products">
-                  {products.map((p) => (
-                    <ProductCard
-                      key={p.id}
-                      id={p.id}
-                      name={p.name}
-                      slug={p.product_web_meta?.slug ?? p.id}
-                      tagline={p.product_web_meta?.tagline ?? p.short_description}
-                      imageUrl={pickPrimaryImage(p.product_images, p.image_url)}
-                      category={p.category}
-                      sellingPrice={p.selling_price}
-                      vastuDirection={p.product_web_meta?.vastu_direction}
-                      b2bRate={b2bRates[p.id] ?? null}
-                    />
-                  ))}
+                <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
+                  <p className="font-body text-heer-muted text-sm" data-testid="text-product-count">
+                    {visibleProducts.length} product{visibleProducts.length !== 1 ? "s" : ""} found
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <label htmlFor="sort-select" className="font-accent text-[11px] uppercase tracking-wider text-heer-muted hidden sm:inline">
+                      Sort by
+                    </label>
+                    <select
+                      id="sort-select"
+                      value={sort}
+                      onChange={(e) => setSingleParam("sort", e.target.value === "featured" ? null : e.target.value)}
+                      className="h-9 px-3 pr-8 rounded-md border border-heer-sand bg-white text-sm font-body text-heer-text focus:outline-none focus:ring-2 focus:ring-heer-terra/30 focus:border-heer-terra/40 cursor-pointer"
+                      data-testid="select-sort"
+                    >
+                      {SORT_OPTIONS.map((o) => (
+                        <option key={o.value} value={o.value} data-testid={`option-sort-${o.value}`}>
+                          {o.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
+                {visibleProducts.length === 0 ? (
+                  <div className="text-center py-20" data-testid="text-no-products-after-filter">
+                    <p className="font-heading text-2xl text-heer-text mb-2">No products match those filters</p>
+                    <p className="font-body text-heer-muted mb-5">Try widening your price range or clearing some filters.</p>
+                    <Button variant="outline" onClick={clearFilters}>Clear Filters</Button>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4" data-testid="grid-products">
+                    {visibleProducts.map((p) => (
+                      <ProductCard
+                        key={p.id}
+                        id={p.id}
+                        name={p.name}
+                        slug={p.product_web_meta?.slug ?? p.id}
+                        tagline={p.product_web_meta?.tagline ?? p.short_description}
+                        imageUrl={pickPrimaryImage(p.product_images, p.image_url)}
+                        category={p.category}
+                        sellingPrice={p.selling_price}
+                        vastuDirection={p.product_web_meta?.vastu_direction}
+                        b2bRate={b2bRates[p.id] ?? null}
+                        stockQuantity={p.stock_quantity}
+                      />
+                    ))}
+                  </div>
+                )}
               </>
             )}
           </div>

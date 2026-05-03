@@ -1,13 +1,34 @@
 import { createContext, useContext, useEffect, useState, useCallback, useMemo, type ReactNode } from "react";
 
+export type CartItemKind = "product" | "bundle";
+
 export interface CartItem {
-  productId: string;
+  // Stable key — `product:UUID` or `bundle:UUID`. Lets the same product live
+  // in the cart both standalone AND inside a bundle line.
+  key: string;
+  kind: CartItemKind;
+  // Underlying product or bundle id.
+  id: string;
   name: string;
   imageUrl: string | null;
   unit: string | null;
   unitPrice: number;
   quantity: number;
   slug: string;
+  // For bundles, a snapshot of contained products for the cart UI. The server
+  // re-expands authoritatively at /verify, so this is display-only.
+  bundleItems?: { product_id: string; product_name: string; quantity: number }[];
+}
+
+interface AddItemInput {
+  kind?: CartItemKind;
+  id: string;
+  name: string;
+  imageUrl: string | null;
+  unit: string | null;
+  unitPrice: number;
+  slug: string;
+  bundleItems?: { product_id: string; product_name: string; quantity: number }[];
 }
 
 interface CartContextValue {
@@ -17,33 +38,86 @@ interface CartContextValue {
   isOpen: boolean;
   openCart: () => void;
   closeCart: () => void;
-  addItem: (item: Omit<CartItem, "quantity">, quantity?: number) => void;
-  removeItem: (productId: string) => void;
-  setQuantity: (productId: string, quantity: number) => void;
+  addItem: (item: AddItemInput, quantity?: number) => void;
+  removeItem: (key: string) => void;
+  setQuantity: (key: string, quantity: number) => void;
   clear: () => void;
 }
 
 const CartContext = createContext<CartContextValue | null>(null);
 
-const STORAGE_KEY = "heer.cart.v1";
+const STORAGE_KEY = "heer.cart.v2";
+const LEGACY_STORAGE_KEY = "heer.cart.v1";
+
+function buildKey(kind: CartItemKind, id: string): string {
+  return `${kind}:${id}`;
+}
 
 function readStored(): CartItem[] {
   if (typeof window === "undefined") return [];
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (it): it is CartItem =>
-        it &&
-        typeof it === "object" &&
-        typeof it.productId === "string" &&
-        typeof it.name === "string" &&
-        typeof it.unitPrice === "number" &&
-        typeof it.quantity === "number" &&
-        it.quantity > 0,
-    );
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        return parsed.filter(
+          (it): it is CartItem =>
+            it &&
+            typeof it === "object" &&
+            typeof it.key === "string" &&
+            typeof it.id === "string" &&
+            (it.kind === "product" || it.kind === "bundle") &&
+            typeof it.name === "string" &&
+            typeof it.unitPrice === "number" &&
+            typeof it.quantity === "number" &&
+            it.quantity > 0,
+        );
+      }
+    }
+    // Migrate v1 format (productId-only) → v2.
+    const legacy = window.localStorage.getItem(LEGACY_STORAGE_KEY);
+    if (legacy) {
+      const parsed = JSON.parse(legacy);
+      if (Array.isArray(parsed)) {
+        const migrated: CartItem[] = parsed
+          .filter((it: unknown) => {
+            const o = it as { productId?: unknown; name?: unknown; unitPrice?: unknown; quantity?: unknown };
+            return (
+              o &&
+              typeof o.productId === "string" &&
+              typeof o.name === "string" &&
+              typeof o.unitPrice === "number" &&
+              typeof o.quantity === "number" &&
+              o.quantity > 0
+            );
+          })
+          .map((it: unknown) => {
+            const o = it as {
+              productId: string;
+              name: string;
+              imageUrl: string | null;
+              unit: string | null;
+              unitPrice: number;
+              quantity: number;
+              slug: string;
+            };
+            return {
+              key: buildKey("product", o.productId),
+              kind: "product" as const,
+              id: o.productId,
+              name: o.name,
+              imageUrl: o.imageUrl ?? null,
+              unit: o.unit ?? null,
+              unitPrice: o.unitPrice,
+              quantity: o.quantity,
+              slug: o.slug,
+            };
+          });
+        try { window.localStorage.removeItem(LEGACY_STORAGE_KEY); } catch { /* ignore */ }
+        return migrated;
+      }
+    }
+    return [];
   } catch {
     return [];
   }
@@ -62,12 +136,28 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
   }, [items]);
 
-  const addItem = useCallback((item: Omit<CartItem, "quantity">, quantity = 1) => {
+  const addItem = useCallback((input: AddItemInput, quantity = 1) => {
     if (quantity <= 0) return;
+    const kind: CartItemKind = input.kind ?? "product";
+    const key = buildKey(kind, input.id);
     setItems((prev) => {
-      const idx = prev.findIndex((i) => i.productId === item.productId);
+      const idx = prev.findIndex((i) => i.key === key);
       if (idx === -1) {
-        return [...prev, { ...item, quantity }];
+        return [
+          ...prev,
+          {
+            key,
+            kind,
+            id: input.id,
+            name: input.name,
+            imageUrl: input.imageUrl,
+            unit: input.unit,
+            unitPrice: input.unitPrice,
+            quantity,
+            slug: input.slug,
+            bundleItems: input.bundleItems,
+          },
+        ];
       }
       const next = [...prev];
       next[idx] = { ...next[idx], quantity: next[idx].quantity + quantity };
@@ -75,16 +165,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const removeItem = useCallback((productId: string) => {
-    setItems((prev) => prev.filter((i) => i.productId !== productId));
+  const removeItem = useCallback((key: string) => {
+    setItems((prev) => prev.filter((i) => i.key !== key));
   }, []);
 
-  const setQuantity = useCallback((productId: string, quantity: number) => {
+  const setQuantity = useCallback((key: string, quantity: number) => {
     setItems((prev) => {
-      if (quantity <= 0) return prev.filter((i) => i.productId !== productId);
-      return prev.map((i) =>
-        i.productId === productId ? { ...i, quantity } : i,
-      );
+      if (quantity <= 0) return prev.filter((i) => i.key !== key);
+      return prev.map((i) => (i.key === key ? { ...i, quantity } : i));
     });
   }, []);
 

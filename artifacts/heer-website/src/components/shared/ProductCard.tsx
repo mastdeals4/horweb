@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { MessageCircle, ShoppingCart, ArrowRight, Package, MapPin } from "lucide-react";
+import { MessageCircle, ShoppingCart, ArrowRight, Package, MapPin, Heart } from "lucide-react";
 import { useShoppingMode } from "@/context/ShoppingModeContext";
 import { useAuth } from "@/context/AuthContext";
+import { useWishlist } from "@/context/WishlistContext";
 import { InquiryModal } from "./InquiryModal";
 import { cn } from "@/lib/utils";
 
@@ -16,6 +17,7 @@ interface ProductCardProps {
   sellingPrice?: number | null;
   vastuDirection?: string[] | null;
   b2bRate?: number | null;
+  stockQuantity?: number | null;
   className?: string;
 }
 
@@ -29,15 +31,15 @@ export function ProductCard({
   sellingPrice,
   vastuDirection,
   b2bRate,
+  stockQuantity,
   className,
 }: ProductCardProps) {
   const { isShoppingMode } = useShoppingMode();
   const { profile } = useAuth();
+  const { has: inWishlist, toggle: toggleWishlist } = useWishlist();
   const [inquiryOpen, setInquiryOpen] = useState(false);
 
   const isB2B = profile?.category === "B2B";
-  // Show MRP strikethrough only when the B2B rate is genuinely lower than
-  // the public selling price — never invent a discount.
   const showB2BDiscount =
     isB2B &&
     b2bRate != null && b2bRate > 0 &&
@@ -45,23 +47,50 @@ export function ProductCard({
     b2bRate < sellingPrice;
   const price = isB2B && b2bRate != null && b2bRate > 0 ? b2bRate : sellingPrice;
   const hasPrice = price != null && price > 0;
+  // Only treat as out-of-stock when the ERP has explicitly set the count to
+  // zero. Null/undefined means "not tracked", which we don't want to label.
+  const outOfStock = typeof stockQuantity === "number" && stockQuantity <= 0;
+  const wished = inWishlist(id);
 
   return (
     <>
       <div
         className={cn(
-          "group bg-white rounded-xl border border-heer-sand/80 overflow-hidden hover:border-heer-terra/30 hover:shadow-[0_6px_28px_rgba(192,92,50,0.11)] transition-all duration-300 flex flex-col",
+          "group bg-white rounded-xl border border-heer-sand/80 overflow-hidden hover:border-heer-terra/30 hover:shadow-[0_6px_28px_rgba(192,92,50,0.11)] transition-all duration-300 flex flex-col relative",
           className
         )}
         data-testid={`card-product-${id}`}
       >
+        {/* Wishlist heart — top-right, always visible */}
+        <button
+          type="button"
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            toggleWishlist({ productId: id, name, slug, imageUrl: imageUrl ?? null, category: category ?? null, sellingPrice: sellingPrice ?? null });
+          }}
+          className={cn(
+            "absolute top-2 right-2 z-10 w-8 h-8 rounded-full flex items-center justify-center backdrop-blur-sm shadow-sm transition-colors",
+            wished
+              ? "bg-heer-terra text-white"
+              : "bg-white/85 text-heer-muted hover:text-heer-terra hover:bg-white",
+          )}
+          aria-label={wished ? "Remove from wishlist" : "Add to wishlist"}
+          data-testid={`button-wishlist-${id}`}
+        >
+          <Heart className={cn("w-3.5 h-3.5", wished && "fill-white")} />
+        </button>
+
         {/* Image — compact square */}
         <Link to={`/products/${slug}`} className="block relative overflow-hidden bg-heer-stone/50" style={{ aspectRatio: "1 / 1" }}>
           {imageUrl ? (
             <img
               src={imageUrl}
               alt={name}
-              className="w-full h-full object-cover group-hover:scale-104 transition-transform duration-500"
+              className={cn(
+                "w-full h-full object-cover group-hover:scale-104 transition-transform duration-500",
+                outOfStock && "grayscale opacity-70",
+              )}
             />
           ) : (
             <div className="w-full h-full flex flex-col items-center justify-center gap-1.5">
@@ -79,16 +108,30 @@ export function ProductCard({
             </div>
           )}
 
+          {/* Stock-out overlay */}
+          {outOfStock && (
+            <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+              <span
+                className="bg-red-600 text-white font-accent text-[10px] font-semibold uppercase tracking-widest px-3 py-1.5 rounded-full shadow-md"
+                data-testid={`badge-out-of-stock-${id}`}
+              >
+                Out of Stock
+              </span>
+            </div>
+          )}
+
           {/* Quick inquire overlay on hover */}
-          <div className="absolute inset-0 bg-heer-terra/0 group-hover:bg-heer-terra/5 transition-colors duration-300 flex items-end justify-end p-2 opacity-0 group-hover:opacity-100">
-            <button
-              onClick={(e) => { e.preventDefault(); setInquiryOpen(true); }}
-              className="bg-white rounded-lg px-2.5 py-1 font-accent text-[11px] text-heer-terra font-medium shadow-sm border border-heer-terra/15 hover:bg-heer-stone transition-colors"
-              data-testid={`button-quick-inquire-${id}`}
-            >
-              Quick Inquire
-            </button>
-          </div>
+          {!outOfStock && (
+            <div className="absolute inset-0 bg-heer-terra/0 group-hover:bg-heer-terra/5 transition-colors duration-300 flex items-end justify-end p-2 opacity-0 group-hover:opacity-100">
+              <button
+                onClick={(e) => { e.preventDefault(); setInquiryOpen(true); }}
+                className="bg-white rounded-lg px-2.5 py-1 font-accent text-[11px] text-heer-terra font-medium shadow-sm border border-heer-terra/15 hover:bg-heer-stone transition-colors"
+                data-testid={`button-quick-inquire-${id}`}
+              >
+                Quick Inquire
+              </button>
+            </div>
+          )}
         </Link>
 
         {/* Info — compact */}
@@ -112,9 +155,6 @@ export function ProductCard({
             </h3>
           </Link>
 
-          {/* Subtitle — `tagline` from product_web_meta, or short_description
-              fallback (parents pass `tagline ?? short_description`). Kept to
-              one line so the card height stays uniform across the grid. */}
           {tagline && tagline.trim().length > 0 && (
             <p
               className="font-body text-[11px] text-heer-muted leading-snug line-clamp-1 italic"
@@ -124,7 +164,7 @@ export function ProductCard({
             </p>
           )}
 
-          {/* Price — only when Shopping Mode is ON */}
+          {/* Price */}
           {isShoppingMode && hasPrice && (
             <div className="flex items-baseline gap-1.5 flex-wrap" data-testid={`text-price-${id}`}>
               <p className="font-heading text-heer-terra text-base font-semibold">

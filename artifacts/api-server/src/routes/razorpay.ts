@@ -83,10 +83,19 @@ async function requireSupabaseAuth(
   next();
 }
 
-const CartItemSchema = z.object({
-  product_id: z.string().uuid(),
-  quantity: z.number().int().positive(),
-});
+// Cart line — `product_id` XOR `bundle_id`. Validated below by refine().
+const CartItemSchema = z
+  .object({
+    product_id: z.string().uuid().optional(),
+    bundle_id: z.string().uuid().optional(),
+    quantity: z.number().int().positive(),
+  })
+  .refine(
+    (v) => (v.product_id != null) !== (v.bundle_id != null),
+    { message: "Each cart item must have exactly one of product_id or bundle_id" },
+  );
+
+type RawCartItem = z.infer<typeof CartItemSchema>;
 
 const CustomerSchema = z.object({
   name: z.string().min(1).optional(),
@@ -104,6 +113,9 @@ interface PricedItem {
   quantity: number;
   unit_price: number;
   total_price: number;
+  // Stamped on lines that came from a bundle. Null for plain product lines.
+  bundle_id: string | null;
+  bundle_name: string | null;
 }
 
 async function isShoppingModeOn(): Promise<boolean> {
@@ -121,80 +133,212 @@ async function isShoppingModeOn(): Promise<boolean> {
   return (data as { value?: string } | null)?.value === "on";
 }
 
+type ProductRow = {
+  id: string;
+  name: string;
+  unit: string | null;
+  selling_price: number | null;
+  is_active: boolean;
+};
+
+type BundleRow = {
+  id: string;
+  name: string;
+  bundle_price: number | null;
+  is_active: boolean;
+  show_on_website: boolean;
+  valid_from: string | null;
+  valid_to: string | null;
+};
+
+type BundleItemRow = {
+  bundle_id: string;
+  product_id: string;
+  quantity: number;
+  product_name?: string | null;
+};
+
 async function priceCartLines(
-  items: { product_id: string; quantity: number }[],
+  rawItems: RawCartItem[],
   customerId: string | null,
-): Promise<PricedItem[]> {
+): Promise<{ priced: PricedItem[]; bundleNames: string[] }> {
   const sb = getSupabaseAdmin();
-  const productIds = items.map((i) => i.product_id);
 
-  const { data: products, error: prodErr } = await sb
-    .from("products")
-    .select("id, name, unit, selling_price, is_active")
-    .in("id", productIds);
+  const productIds = rawItems
+    .filter((i) => i.product_id)
+    .map((i) => i.product_id!) as string[];
+  const bundleIds = rawItems
+    .filter((i) => i.bundle_id)
+    .map((i) => i.bundle_id!) as string[];
 
-  if (prodErr) {
-    throw new Error(`Could not load products: ${prodErr.message}`);
-  }
-
-  type ProductRow = {
-    id: string;
-    name: string;
-    unit: string | null;
-    selling_price: number | null;
-    is_active: boolean;
-  };
-
+  // ── Load products referenced directly ────────────────────────────────
   const productMap = new Map<string, ProductRow>();
-  for (const p of (products ?? []) as ProductRow[]) {
-    productMap.set(p.id, p);
+  if (productIds.length > 0) {
+    const { data: products, error: prodErr } = await sb
+      .from("products")
+      .select("id, name, unit, selling_price, is_active")
+      .in("id", productIds);
+    if (prodErr) throw new Error(`Could not load products: ${prodErr.message}`);
+    for (const p of (products ?? []) as ProductRow[]) productMap.set(p.id, p);
   }
 
+  // ── Load bundles + their items ───────────────────────────────────────
+  const bundleMap = new Map<string, BundleRow>();
+  const bundleItemsByBundle = new Map<string, BundleItemRow[]>();
+  const bundleNames: string[] = [];
+
+  if (bundleIds.length > 0) {
+    const { data: bundles, error: bErr } = await sb
+      .from("product_bundles")
+      .select("id, name, bundle_price, is_active, show_on_website, valid_from, valid_to")
+      .in("id", bundleIds);
+    if (bErr) throw new Error(`Could not load bundles: ${bErr.message}`);
+    const now = new Date();
+    for (const b of (bundles ?? []) as BundleRow[]) {
+      if (!b.is_active || !b.show_on_website) {
+        throw new Error(`Bundle is not available: ${b.name}`);
+      }
+      if (b.valid_from && new Date(b.valid_from) > now) {
+        throw new Error(`Bundle is not yet active: ${b.name}`);
+      }
+      if (b.valid_to && new Date(b.valid_to) < now) {
+        throw new Error(`Bundle has expired: ${b.name}`);
+      }
+      if (!b.bundle_price || b.bundle_price <= 0) {
+        throw new Error(`Bundle has no price: ${b.name}`);
+      }
+      bundleMap.set(b.id, b);
+      bundleNames.push(b.name);
+    }
+    // Verify every requested bundle was found.
+    for (const id of bundleIds) {
+      if (!bundleMap.has(id)) throw new Error(`Bundle not found: ${id}`);
+    }
+
+    const { data: bItems, error: biErr } = await sb
+      .from("product_bundle_items")
+      .select("bundle_id, product_id, quantity")
+      .in("bundle_id", bundleIds);
+    if (biErr) throw new Error(`Could not load bundle items: ${biErr.message}`);
+    for (const it of (bItems ?? []) as BundleItemRow[]) {
+      if (!bundleItemsByBundle.has(it.bundle_id)) bundleItemsByBundle.set(it.bundle_id, []);
+      bundleItemsByBundle.get(it.bundle_id)!.push(it);
+    }
+
+    // Hydrate product names + units for all bundle items in one query.
+    const bundleProductIds = Array.from(
+      new Set(([] as BundleItemRow[]).concat(...bundleItemsByBundle.values()).map((b) => b.product_id)),
+    );
+    if (bundleProductIds.length > 0) {
+      const { data: bp, error: bpErr } = await sb
+        .from("products")
+        .select("id, name, unit, selling_price, is_active")
+        .in("id", bundleProductIds);
+      if (bpErr) throw new Error(`Could not load bundle products: ${bpErr.message}`);
+      for (const p of (bp ?? []) as ProductRow[]) productMap.set(p.id, p);
+    }
+  }
+
+  // ── B2B rate cards (only for plain product lines) ────────────────────
   const rateMap = new Map<string, number>();
-  if (customerId) {
+  if (customerId && productIds.length > 0) {
     const { data: rates } = await sb
       .from("customer_rate_cards")
       .select("product_id, rate")
       .eq("customer_id", customerId)
       .in("product_id", productIds);
-
     for (const r of (rates ?? []) as Array<{ product_id: string; rate: number | null }>) {
-      if (typeof r.rate === "number" && r.rate > 0) {
-        rateMap.set(r.product_id, r.rate);
-      }
+      if (typeof r.rate === "number" && r.rate > 0) rateMap.set(r.product_id, r.rate);
     }
   }
 
   const priced: PricedItem[] = [];
-  for (const item of items) {
-    const product = productMap.get(item.product_id);
-    if (!product) {
-      throw new Error(`Product not found: ${item.product_id}`);
-    }
-    if (!product.is_active) {
-      throw new Error(`Product not available: ${product.name}`);
-    }
-    const rate =
-      rateMap.get(item.product_id) ??
-      (typeof product.selling_price === "number" ? product.selling_price : null);
-    if (rate === null || rate <= 0) {
-      throw new Error(`Product has no price set: ${product.name}`);
-    }
 
-    priced.push({
-      product_id: item.product_id,
-      product_name: product.name,
-      unit: product.unit,
-      quantity: item.quantity,
-      unit_price: rate,
-      total_price: rate * item.quantity,
-    });
+  for (const item of rawItems) {
+    if (item.product_id) {
+      const product = productMap.get(item.product_id);
+      if (!product) throw new Error(`Product not found: ${item.product_id}`);
+      if (!product.is_active) throw new Error(`Product not available: ${product.name}`);
+      const rate =
+        rateMap.get(item.product_id) ??
+        (typeof product.selling_price === "number" ? product.selling_price : null);
+      if (rate === null || rate <= 0) {
+        throw new Error(`Product has no price set: ${product.name}`);
+      }
+      priced.push({
+        product_id: item.product_id,
+        product_name: product.name,
+        unit: product.unit,
+        quantity: item.quantity,
+        unit_price: rate,
+        total_price: rate * item.quantity,
+        bundle_id: null,
+        bundle_name: null,
+      });
+    } else if (item.bundle_id) {
+      const bundle = bundleMap.get(item.bundle_id)!;
+      const contents = bundleItemsByBundle.get(item.bundle_id) ?? [];
+      if (contents.length === 0) {
+        throw new Error(`Bundle has no items: ${bundle.name}`);
+      }
+      // Compute per-product unit price by allocating the bundle's price across
+      // its items proportionally to each item's selling_price * qty. This is
+      // ONLY for line-item accounting in sales_order_items — the customer
+      // pays exactly bundle.bundle_price × quantity.
+      let weightedSum = 0;
+      const lineWeights: number[] = [];
+      for (const c of contents) {
+        const cp = productMap.get(c.product_id);
+        if (!cp) throw new Error(`Bundle item product not found: ${c.product_id}`);
+        if (!cp.is_active) throw new Error(`Bundle item not available: ${cp.name}`);
+        const w = (cp.selling_price ?? 0) * c.quantity;
+        lineWeights.push(w);
+        weightedSum += w;
+      }
+      const fallbackEqualWeight = weightedSum <= 0;
+      const totalForOneBundle = bundle.bundle_price!;
+      // Distribute, rounding to 2dp; capture residual on the last line.
+      const allocPerLine: number[] = [];
+      let allocated = 0;
+      for (let i = 0; i < contents.length; i++) {
+        const w = fallbackEqualWeight ? 1 : lineWeights[i];
+        const totalW = fallbackEqualWeight ? contents.length : weightedSum;
+        let line: number;
+        if (i === contents.length - 1) {
+          line = Math.round((totalForOneBundle - allocated) * 100) / 100;
+        } else {
+          line = Math.round(((totalForOneBundle * w) / totalW) * 100) / 100;
+          allocated += line;
+        }
+        allocPerLine.push(line);
+      }
+
+      for (let i = 0; i < contents.length; i++) {
+        const c = contents[i];
+        const cp = productMap.get(c.product_id)!;
+        const perBundleLineTotal = allocPerLine[i];
+        const totalQty = c.quantity * item.quantity;
+        const lineTotal = Math.round(perBundleLineTotal * item.quantity * 100) / 100;
+        const unitPrice = totalQty > 0 ? Math.round((lineTotal / totalQty) * 100) / 100 : 0;
+        priced.push({
+          product_id: c.product_id,
+          product_name: cp.name,
+          unit: cp.unit,
+          quantity: totalQty,
+          unit_price: unitPrice,
+          total_price: lineTotal,
+          bundle_id: bundle.id,
+          bundle_name: bundle.name,
+        });
+      }
+    }
   }
-  return priced;
+
+  return { priced, bundleNames };
 }
 
 function totalOf(priced: PricedItem[]): number {
-  return priced.reduce((sum, it) => sum + it.total_price, 0);
+  return Math.round(priced.reduce((sum, it) => sum + it.total_price, 0) * 100) / 100;
 }
 
 const CreateOrderSchema = z.object({
@@ -235,7 +379,7 @@ router.post("/razorpay/order", requireSupabaseAuth, async (req, res) => {
 
   let priced: PricedItem[];
   try {
-    priced = await priceCartLines(parsed.data.items, authedReq.authCustomer.id);
+    ({ priced } = await priceCartLines(parsed.data.items, authedReq.authCustomer.id));
   } catch (err) {
     res.status(400).json({
       error: "pricing_failed",
@@ -345,8 +489,9 @@ router.post("/razorpay/verify", requireSupabaseAuth, async (req, res) => {
   }
 
   let priced: PricedItem[];
+  let bundleNames: string[];
   try {
-    priced = await priceCartLines(items, authedReq.authCustomer.id);
+    ({ priced, bundleNames } = await priceCartLines(items, authedReq.authCustomer.id));
   } catch (err) {
     req.log.error(
       { err, razorpay_payment_id },
@@ -388,7 +533,8 @@ router.post("/razorpay/verify", requireSupabaseAuth, async (req, res) => {
       res.status(400).json({ error: "payment_not_captured", status: payment.status });
       return;
     }
-    if (typeof payment.amount !== "number" || payment.amount !== expectedPaise) {
+    // Allow ±1 paise rounding drift from bundle allocation.
+    if (typeof payment.amount !== "number" || Math.abs(payment.amount - expectedPaise) > 1) {
       req.log.warn(
         { razorpay_payment_id, paid_paise: payment.amount, expected_paise: expectedPaise },
         "Paid amount does not match recomputed cart total — possible tampering",
@@ -419,12 +565,16 @@ router.post("/razorpay/verify", requireSupabaseAuth, async (req, res) => {
   const random = Math.random().toString(36).slice(2, 8).toUpperCase();
   const soNumber = `WEB-${yyyymmdd}-${random}`;
 
-  const notes = [
+  const noteLines = [
     `Razorpay Order: ${razorpay_order_id}`,
     `Razorpay Payment: ${razorpay_payment_id}`,
     `Source: heer_website`,
     `Customer Email: ${customerEmail}`,
-  ].join("\n");
+  ];
+  if (bundleNames.length > 0) {
+    noteLines.push(`Bundles: ${bundleNames.join(", ")}`);
+  }
+  const notes = noteLines.join("\n");
 
   const { data: orderRow, error: orderErr } = await sb
     .from("sales_orders")
@@ -474,6 +624,7 @@ router.post("/razorpay/verify", requireSupabaseAuth, async (req, res) => {
     quantity: item.quantity,
     unit_price: item.unit_price,
     total_price: item.total_price,
+    bundle_id: item.bundle_id,
   }));
 
   const { error: itemsErr } = await sb.from("sales_order_items").insert(itemRows);
@@ -486,7 +637,7 @@ router.post("/razorpay/verify", requireSupabaseAuth, async (req, res) => {
   }
 
   logger.info(
-    { salesOrderId, soNumber: finalSoNumber, razorpay_payment_id, total: subtotal },
+    { salesOrderId, soNumber: finalSoNumber, razorpay_payment_id, total: subtotal, bundles: bundleNames.length },
     "Web order placed",
   );
 

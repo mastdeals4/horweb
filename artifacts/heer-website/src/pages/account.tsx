@@ -34,6 +34,7 @@ interface InquiryLead {
 
 interface SalesOrder {
   id: string;
+  so_number: string | null;
   total_amount: number;
   status: string;
   created_at: string;
@@ -156,7 +157,7 @@ export default function AccountPage() {
       const ordersReq = cId
         ? supabase
             .from("sales_orders")
-            .select("id, total_amount, status, created_at")
+            .select("id, so_number, total_amount, status, created_at")
             .eq("customer_id", cId)
             .order("created_at", { ascending: false })
             .limit(20)
@@ -347,14 +348,15 @@ export default function AccountPage() {
                   ) : (
                     <div className="space-y-3" data-testid="list-orders">
                       {orders.map((order) => (
-                        <div
+                        <Link
                           key={order.id}
-                          className="bg-white border border-heer-sand rounded-xl p-4 flex items-center justify-between gap-3"
+                          to={`/account/orders/${order.id}`}
+                          className="bg-white border border-heer-sand rounded-xl p-4 flex items-center justify-between gap-3 hover:border-heer-terra/40 hover:shadow-sm transition-all"
                           data-testid={`card-order-${order.id}`}
                         >
                           <div>
                             <p className="font-accent font-medium text-heer-text text-sm">
-                              Order #{order.id.slice(0, 8).toUpperCase()}
+                              {order.so_number ?? `Order #${order.id.slice(0, 8).toUpperCase()}`}
                             </p>
                             <p className="font-body text-heer-muted text-xs mt-0.5">
                               {formatDate(order.created_at)}
@@ -366,7 +368,7 @@ export default function AccountPage() {
                             </p>
                             <StatusPill status={order.status} />
                           </div>
-                        </div>
+                        </Link>
                       ))}
                     </div>
                   )}

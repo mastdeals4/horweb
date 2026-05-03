@@ -1,9 +1,10 @@
 import { useState, useRef, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Menu, X, User, ShoppingBag, ChevronDown, ShoppingCart } from "lucide-react";
+import { Menu, X, User, ShoppingBag, ChevronDown, ShoppingCart, Heart, Tag } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useShoppingMode } from "@/context/ShoppingModeContext";
 import { useCart } from "@/context/CartContext";
+import { useWishlist } from "@/context/WishlistContext";
 import { cn } from "@/lib/utils";
 
 const CATEGORIES = [
@@ -65,6 +66,7 @@ export function Navbar() {
   const { user, profile, signOut } = useAuth();
   const { isShoppingMode } = useShoppingMode();
   const { itemCount, openCart } = useCart();
+  const { count: wishlistCount } = useWishlist();
   const location = useLocation();
 
   const isActive = (path: string) => location.pathname === path;
@@ -105,6 +107,16 @@ export function Navbar() {
               </Link>
               <ProductsDropdown />
               <Link
+                to="/bundles"
+                className={cn(
+                  "px-4 py-2 rounded-lg font-accent text-sm tracking-wide transition-colors flex items-center gap-1",
+                  isActive("/bundles") ? "text-heer-terra bg-heer-terra/8 font-semibold" : "text-heer-text/80 hover:text-heer-terra hover:bg-heer-terra/5 font-medium"
+                )}
+                data-testid="link-nav-bundles"
+              >
+                <Tag className="w-3.5 h-3.5" /> Combos
+              </Link>
+              <Link
                 to="/vastu-guide"
                 className={cn(
                   "px-4 py-2 rounded-lg font-accent text-sm tracking-wide transition-colors",
@@ -133,6 +145,20 @@ export function Navbar() {
                   <ShoppingBag className="w-3 h-3" /> Shop
                 </span>
               )}
+
+              <Link
+                to="/wishlist"
+                className="relative flex items-center justify-center w-9 h-9 rounded-lg text-heer-text/80 hover:text-heer-terra hover:bg-heer-terra/5 transition-colors"
+                aria-label="Wishlist"
+                data-testid="link-wishlist"
+              >
+                <Heart className="w-4 h-4" />
+                {wishlistCount > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 bg-heer-terra text-white text-[10px] font-accent font-semibold rounded-full flex items-center justify-center shadow" data-testid="badge-wishlist-count">
+                    {wishlistCount}
+                  </span>
+                )}
+              </Link>
 
               {isShoppingMode && (
                 <button
@@ -195,9 +221,11 @@ export function Navbar() {
             {[
               { label: "Home", to: "/" },
               { label: "All Products", to: "/products" },
+              { label: "Combo Offers", to: "/bundles" },
               { label: "Vastu Items", to: "/products?category=Vastu+Items" },
               { label: "Astro Products", to: "/products?category=Astro+Products" },
               { label: "Healing Items", to: "/products?category=Healing+Items" },
+              { label: "My Wishlist", to: "/wishlist" },
               { label: "Vastu Guide", to: "/vastu-guide" },
               { label: "Contact", to: "/contact" },
             ].map((link) => (

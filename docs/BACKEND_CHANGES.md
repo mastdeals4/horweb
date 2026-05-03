@@ -141,12 +141,12 @@ On successful verification, every item in the bundle is inserted into `sales_ord
 | Shopping mode toggle (cart on/off) | [DONE] |
 | Website-open toggle (maintenance page) | [DONE] |
 | Customer account: profile / orders / invoices / inquiries | [DONE] |
-| Combo offers — listing, detail, cart, checkout | **In progress** |
-| Sort + price-range filter on product listing | **In progress** |
-| Order detail page (view items + dispatch) | **In progress** |
-| Wishlist (localStorage v1) | **In progress** |
-| Stock-out badge on out-of-stock products | **In progress** |
-| Featured rail on home | **In progress** |
+| Combo offers — listing, detail, cart, checkout | [DONE — pending bundle data in ERP] |
+| Sort + price-range filter on product listing | [DONE] |
+| Order detail page (view items + dispatch) | [DONE] |
+| Wishlist (localStorage v1) | [DONE] |
+| Stock-out badge on out-of-stock products | [DONE] |
+| Featured rail on home | [DONE] |
 | Invoice PDF viewer | Pending sample PDF from client |
 
 ---
