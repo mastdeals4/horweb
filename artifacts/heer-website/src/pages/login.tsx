@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useLocation, Link } from "react-router-dom";
-import { Eye, EyeOff, LogIn, UserPlus, Mail, KeyRound, Loader2, CheckCircle } from "lucide-react";
+import { Eye, EyeOff, LogIn, UserPlus, Mail, KeyRound, Loader2, CheckCircle, MessageCircle, ArrowLeft } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { Layout } from "@/components/layout/Layout";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,8 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
+
+type OtpStep = "phone" | "code";
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -86,6 +88,21 @@ export default function LoginPage() {
     if (!error) setResendCooldown(30);
   }
 
+  // ── Mobile + WhatsApp OTP state ────────────────────────────────────────
+  const [otpStep, setOtpStep] = useState<OtpStep>("phone");
+  const [otpPhone, setOtpPhone] = useState("");
+  const [otpCode, setOtpCode] = useState("");
+  const [otpLoading, setOtpLoading] = useState(false);
+  const [otpError, setOtpError] = useState("");
+  const [otpInfo, setOtpInfo] = useState("");
+  const [resendCountdown, setResendCountdown] = useState(0);
+
+  useEffect(() => {
+    if (resendCountdown <= 0) return;
+    const t = setTimeout(() => setResendCountdown((c) => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [resendCountdown]);
+
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
     setLoginError("");
@@ -110,10 +127,6 @@ export default function LoginPage() {
       return;
     }
     setRegLoading(true);
-    // signup_source: 'website' is REQUIRED — the ERP auth trigger uses it to
-    // create a B2C customers row instead of accidentally provisioning ERP
-    // staff access. The trigger creates the customers row, so we no longer
-    // upsert from the client.
     const { error } = await supabase.auth.signUp({
       email: regEmail.trim().toLowerCase(),
       password: regPassword,
@@ -137,10 +150,94 @@ export default function LoginPage() {
     setRegLoading(false);
   }
 
+  function normaliseLocalPhone(input: string): string | null {
+    const digits = input.replace(/\D/g, "");
+    let local = digits;
+    if (local.startsWith("91") && local.length === 12) local = local.slice(2);
+    else if (local.startsWith("0") && local.length === 11) local = local.slice(1);
+    if (!/^[6-9]\d{9}$/.test(local)) return null;
+    return local;
+  }
+
+  async function handleSendOtp(e?: React.FormEvent) {
+    if (e) e.preventDefault();
+    setOtpError("");
+    setOtpInfo("");
+    const local = normaliseLocalPhone(otpPhone);
+    if (!local) {
+      setOtpError("Please enter a valid 10-digit Indian mobile number.");
+      return;
+    }
+    setOtpLoading(true);
+    try {
+      const res = await fetch("/api/auth/otp/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone: local }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setOtpError(body?.message || body?.error || `Could not send code (HTTP ${res.status}).`);
+        if (typeof body?.retry_after_sec === "number") {
+          setResendCountdown(body.retry_after_sec);
+        }
+        return;
+      }
+      setOtpStep("code");
+      setOtpInfo(`We sent a 6-digit code to +91 ${local} on WhatsApp.`);
+      setResendCountdown(body?.resend_after_sec ?? 30);
+    } catch (err) {
+      setOtpError(err instanceof Error ? err.message : "Network error.");
+    } finally {
+      setOtpLoading(false);
+    }
+  }
+
+  async function handleVerifyOtp(e: React.FormEvent) {
+    e.preventDefault();
+    setOtpError("");
+    if (!/^\d{6}$/.test(otpCode)) {
+      setOtpError("Please enter the 6-digit code.");
+      return;
+    }
+    const local = normaliseLocalPhone(otpPhone);
+    if (!local) {
+      setOtpError("Please re-enter your phone number.");
+      setOtpStep("phone");
+      return;
+    }
+    setOtpLoading(true);
+    try {
+      const res = await fetch("/api/auth/otp/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone: local, code: otpCode }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || !body?.token_hash) {
+        setOtpError(body?.message || body?.error || "That code didn't work.");
+        return;
+      }
+      // Mint a real Supabase session from the server-issued hashed token.
+      const { error: vErr } = await supabase.auth.verifyOtp({
+        token_hash: body.token_hash,
+        type: "magiclink",
+      });
+      if (vErr) {
+        setOtpError(vErr.message);
+        return;
+      }
+      navigate(from, { replace: true });
+    } catch (err) {
+      setOtpError(err instanceof Error ? err.message : "Network error.");
+    } finally {
+      setOtpLoading(false);
+    }
+  }
+
   return (
     <Layout hideFooter>
       <div className="min-h-[calc(100vh-64px)] flex items-center justify-center bg-gradient-to-br from-heer-cream via-heer-stone/30 to-heer-cream px-4 py-12 relative overflow-hidden">
-        {/* Decorative background */}
         <div className="absolute top-10 right-10 w-48 h-48 opacity-10 pointer-events-none">
           <svg viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
             <circle cx="100" cy="100" r="90" stroke="#C05C32" strokeWidth="1" strokeDasharray="4 6"/>
@@ -173,12 +270,15 @@ export default function LoginPage() {
 
           <div className="bg-white border border-heer-sand rounded-2xl shadow-sm p-6">
             <Tabs defaultValue="login" data-testid="tabs-auth">
-              <TabsList className="w-full mb-6">
-                <TabsTrigger value="login" className="flex-1 gap-2" data-testid="tab-login">
+              <TabsList className="w-full mb-6 grid grid-cols-3">
+                <TabsTrigger value="login" className="gap-1.5" data-testid="tab-login">
                   <LogIn className="w-4 h-4" /> Login
                 </TabsTrigger>
-                <TabsTrigger value="register" className="flex-1 gap-2" data-testid="tab-register">
+                <TabsTrigger value="register" className="gap-1.5" data-testid="tab-register">
                   <UserPlus className="w-4 h-4" /> Register
+                </TabsTrigger>
+                <TabsTrigger value="otp" className="gap-1.5" data-testid="tab-otp">
+                  <MessageCircle className="w-4 h-4" /> Mobile OTP
                 </TabsTrigger>
               </TabsList>
 
@@ -394,6 +494,109 @@ export default function LoginPage() {
                       <UserPlus className="w-4 h-4" />
                       {regLoading ? "Creating Account..." : "Create Account"}
                     </Button>
+                  </form>
+                )}
+              </TabsContent>
+
+              {/* Mobile OTP Tab */}
+              <TabsContent value="otp">
+                {otpStep === "phone" ? (
+                  <form onSubmit={handleSendOtp} className="space-y-4" data-testid="form-otp-phone">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="otp-phone">Mobile Number</Label>
+                      <div className="flex gap-2">
+                        <div className="flex items-center px-3 rounded-md border border-heer-sand bg-heer-cream/50 text-heer-text font-body text-sm">
+                          +91
+                        </div>
+                        <Input
+                          id="otp-phone"
+                          type="tel"
+                          value={otpPhone}
+                          onChange={(e) => setOtpPhone(e.target.value)}
+                          placeholder="98765 43210"
+                          data-testid="input-otp-phone"
+                          autoComplete="tel-national"
+                          inputMode="numeric"
+                          maxLength={14}
+                          required
+                        />
+                      </div>
+                      <p className="text-xs text-heer-muted font-body">
+                        We'll send a 6-digit code to your WhatsApp.
+                      </p>
+                    </div>
+
+                    {otpError && (
+                      <p className="text-red-600 text-sm font-body bg-red-50 px-3 py-2 rounded-lg" data-testid="text-otp-error">
+                        {otpError}
+                      </p>
+                    )}
+
+                    <Button type="submit" className="w-full gap-2" disabled={otpLoading} data-testid="button-otp-send">
+                      <MessageCircle className="w-4 h-4" />
+                      {otpLoading ? "Sending..." : "Send code on WhatsApp"}
+                    </Button>
+                  </form>
+                ) : (
+                  <form onSubmit={handleVerifyOtp} className="space-y-4" data-testid="form-otp-code">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOtpStep("phone");
+                        setOtpCode("");
+                        setOtpError("");
+                        setOtpInfo("");
+                      }}
+                      className="inline-flex items-center gap-1 text-sm text-heer-muted hover:text-heer-text font-body"
+                      data-testid="button-otp-back"
+                    >
+                      <ArrowLeft className="w-3.5 h-3.5" /> Change number
+                    </button>
+
+                    {otpInfo && (
+                      <p className="text-emerald-700 text-sm font-body bg-emerald-50 px-3 py-2 rounded-lg" data-testid="text-otp-info">
+                        {otpInfo}
+                      </p>
+                    )}
+
+                    <div className="space-y-1.5">
+                      <Label htmlFor="otp-code">6-digit code</Label>
+                      <Input
+                        id="otp-code"
+                        type="text"
+                        value={otpCode}
+                        onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                        placeholder="123456"
+                        data-testid="input-otp-code"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        maxLength={6}
+                        required
+                      />
+                    </div>
+
+                    {otpError && (
+                      <p className="text-red-600 text-sm font-body bg-red-50 px-3 py-2 rounded-lg" data-testid="text-otp-verify-error">
+                        {otpError}
+                      </p>
+                    )}
+
+                    <Button type="submit" className="w-full gap-2" disabled={otpLoading} data-testid="button-otp-verify">
+                      <LogIn className="w-4 h-4" />
+                      {otpLoading ? "Verifying..." : "Verify & Sign In"}
+                    </Button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleSendOtp()}
+                      disabled={resendCountdown > 0 || otpLoading}
+                      className="w-full text-sm text-heer-terra hover:underline font-body disabled:opacity-50 disabled:hover:no-underline"
+                      data-testid="button-otp-resend"
+                    >
+                      {resendCountdown > 0
+                        ? `Resend code in ${resendCountdown}s`
+                        : "Resend code"}
+                    </button>
                   </form>
                 )}
               </TabsContent>

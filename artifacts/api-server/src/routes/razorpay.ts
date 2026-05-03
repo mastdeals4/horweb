@@ -43,29 +43,55 @@ async function requireSupabaseAuth(
 
   const sb = getSupabaseAdmin();
   const { data: userResult, error: userErr } = await sb.auth.getUser(token);
-  if (userErr || !userResult?.user || !userResult.user.email) {
+  if (userErr || !userResult?.user) {
     req.log.warn({ err: userErr }, "Invalid Supabase token on checkout");
     res.status(401).json({ error: "invalid_token" });
     return;
   }
 
-  const email = userResult.user.email.trim().toLowerCase();
+  // OTP-signup users have a synthetic email and a phone in user_metadata.
+  // Email-signup users have a real email and (usually) a phone in metadata.
+  // We look up customers by phone first when available, then fall back to
+  // email — that way OTP users link to any pre-existing customer with the
+  // same phone instead of producing a duplicate.
+  const meta = userResult.user.user_metadata ?? {};
+  const phoneMeta = typeof meta["phone"] === "string" ? (meta["phone"] as string).trim() : "";
+  const email = userResult.user.email?.trim().toLowerCase() ?? "";
 
-  const { data: existing } = await sb
-    .from("customers")
-    .select("id, category, name, email")
-    .ilike("email", email)
-    .limit(1)
-    .maybeSingle();
+  if (!email && !phoneMeta) {
+    res.status(401).json({ error: "invalid_token" });
+    return;
+  }
 
-  let customer = existing as CustomerRow | null;
+  let customer: CustomerRow | null = null;
+
+  if (phoneMeta) {
+    const { data: byPhone } = await sb
+      .from("customers")
+      .select("id, category, name, email")
+      .eq("phone", phoneMeta)
+      .limit(1)
+      .maybeSingle();
+    customer = (byPhone as CustomerRow | null) ?? null;
+  }
+
+  if (!customer && email) {
+    const { data: byEmail } = await sb
+      .from("customers")
+      .select("id, category, name, email")
+      .ilike("email", email)
+      .limit(1)
+      .maybeSingle();
+    customer = (byEmail as CustomerRow | null) ?? null;
+  }
+
   if (!customer?.id) {
     const { data: created, error: createErr } = await sb
       .from("customers")
       .insert({
-        name: userResult.user.user_metadata?.["name"] ?? email.split("@")[0],
-        email,
-        phone: userResult.user.user_metadata?.["phone"] ?? null,
+        name: meta["name"] ?? (email ? email.split("@")[0] : phoneMeta || "Customer"),
+        email: email || null,
+        phone: phoneMeta || null,
         category: "B2C",
       })
       .select("id, category, name, email")
@@ -78,7 +104,7 @@ async function requireSupabaseAuth(
     customer = created as CustomerRow;
   }
 
-  (req as AuthenticatedReq).authUser = { id: userResult.user.id, email };
+  (req as AuthenticatedReq).authUser = { id: userResult.user.id, email: email || customer.email || "" };
   (req as AuthenticatedReq).authCustomer = customer;
   next();
 }
