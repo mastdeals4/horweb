@@ -18,6 +18,11 @@ interface ProductCardProps {
   vastuDirection?: string[] | null;
   b2bRate?: number | null;
   stockQuantity?: number | null;
+  // When the product has size/option variants, the listing passes the
+  // minimum in-stock variant price so the card can show "From ₹X" instead
+  // of "Price on Request" (parent products typically have selling_price=0).
+  priceFrom?: number | null;
+  hasVariants?: boolean;
   className?: string;
 }
 
@@ -32,6 +37,8 @@ export function ProductCard({
   vastuDirection,
   b2bRate,
   stockQuantity,
+  priceFrom,
+  hasVariants,
   className,
 }: ProductCardProps) {
   const { isShoppingMode } = useShoppingMode();
@@ -47,6 +54,8 @@ export function ProductCard({
     b2bRate < sellingPrice;
   const price = isB2B && b2bRate != null && b2bRate > 0 ? b2bRate : sellingPrice;
   const hasPrice = price != null && price > 0;
+  // Show "From ₹X" only when the parent has no own price but variants do.
+  const showFromPrice = !hasPrice && !!hasVariants && priceFrom != null && priceFrom > 0;
   // Only treat as out-of-stock when the ERP has explicitly set the count to
   // zero. Null/undefined means "not tracked", which we don't want to label.
   const outOfStock = typeof stockQuantity === "number" && stockQuantity <= 0;
@@ -182,6 +191,20 @@ export function ProductCard({
                 </>
               )}
             </div>
+          )}
+          {isShoppingMode && !hasPrice && showFromPrice && (
+            <div className="flex items-baseline gap-1 flex-wrap" data-testid={`text-price-from-${id}`}>
+              <span className="font-accent text-[10px] uppercase tracking-wider text-heer-muted">From</span>
+              <p className="font-heading text-heer-terra text-base font-semibold">
+                ₹{priceFrom!.toLocaleString("en-IN")}
+              </p>
+              <span className="font-accent text-[10px] uppercase tracking-wider text-heer-muted">· multiple sizes</span>
+            </div>
+          )}
+          {isShoppingMode && !hasPrice && !showFromPrice && (
+            <p className="font-body text-[11px] text-heer-muted" data-testid={`text-price-on-request-${id}`}>
+              Price on Request
+            </p>
           )}
           {!isShoppingMode && (
             <p className="font-body text-[11px] text-heer-muted" data-testid={`text-price-on-request-${id}`}>

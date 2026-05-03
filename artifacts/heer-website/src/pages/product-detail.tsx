@@ -27,6 +27,7 @@ import { ImageLightbox } from "@/components/shared/ImageLightbox";
 import { ProductCard } from "@/components/shared/ProductCard";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { cn } from "@/lib/utils";
 
 interface ProductImage {
   id: string;
@@ -34,6 +35,15 @@ interface ProductImage {
   alt_text: string | null;
   sort_order: number;
   is_primary: boolean;
+}
+
+interface ProductVariant {
+  id: string;
+  name: string | null;
+  sku: string | null;
+  selling_price: number | null;
+  stock_quantity: number | null;
+  is_active: boolean;
 }
 
 interface ProductDetail {
@@ -119,6 +129,8 @@ export default function ProductDetailPage() {
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   const [related, setRelated] = useState<RelatedProduct[]>([]);
   const [b2bRate, setB2bRate] = useState<number | null>(null);
+  const [variants, setVariants] = useState<ProductVariant[]>([]);
+  const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [inquiryOpen, setInquiryOpen] = useState(false);
   const [zoomActive, setZoomActive] = useState(false);
@@ -135,6 +147,27 @@ export default function ProductDetailPage() {
       setLoading(true);
       setGallery([]);
       setActiveImageIdx(0);
+      setVariants([]);
+      setSelectedVariantId(null);
+
+      // Helper: hydrate active variants for a product. Sorted by price asc so
+      // the smallest size shows first; selection defaults to first in-stock.
+      async function hydrateVariants(productId: string) {
+        const { data: vrows } = await supabase
+          .from("product_variants")
+          .select("id, name, sku, selling_price, stock_quantity, is_active")
+          .eq("product_id", productId)
+          .eq("is_active", true)
+          .order("selling_price", { ascending: true, nullsFirst: false });
+        const list = (vrows as ProductVariant[] | null) ?? [];
+        setVariants(list);
+        // Default to first in-stock; if all out of stock, fall back to the
+        // first variant so the customer at least sees pricing.
+        const firstInStock = list.find(
+          (v) => typeof v.stock_quantity !== "number" || v.stock_quantity > 0,
+        );
+        setSelectedVariantId(firstInStock?.id ?? list[0]?.id ?? null);
+      }
 
       // Use !inner so the join filters can apply to the embedded resource.
       // This means a product whose `show_on_website` flips to false will
@@ -200,6 +233,7 @@ export default function ProductDetailPage() {
           };
           setProduct({ ...pd, product_web_meta: null });
           await hydrateGallery(pd.id, pd.image_url);
+          await hydrateVariants(pd.id);
 
           if (pd.category) {
             const { data: relData } = await supabase
@@ -255,6 +289,7 @@ export default function ProductDetailPage() {
       });
 
       await hydrateGallery(raw.products.id, raw.products.image_url);
+      await hydrateVariants(raw.products.id);
 
       if (raw.products.category) {
         const { data: relData } = await supabase
@@ -351,9 +386,28 @@ export default function ProductDetailPage() {
   }
 
   const meta = product.product_web_meta;
+  const hasVariants = variants.length > 0;
+  const selectedVariant = hasVariants
+    ? variants.find((v) => v.id === selectedVariantId) ?? null
+    : null;
+
+  // Pricing precedence: B2B rate (product-level) → variant price (size) →
+  // product.selling_price. Variants don't get rate-card discounts since
+  // rate cards are keyed by product_id, not variant_id.
+  const variantPrice = selectedVariant?.selling_price ?? null;
   const displayPrice =
-    isB2B && b2bRate != null && b2bRate > 0 ? b2bRate : product.selling_price;
+    isB2B && b2bRate != null && b2bRate > 0
+      ? b2bRate
+      : variantPrice != null && variantPrice > 0
+        ? variantPrice
+        : product.selling_price;
   const hasPrice = displayPrice != null && displayPrice > 0;
+
+  // Stock signal — variant stock takes precedence when a variant is selected.
+  const variantStock = selectedVariant?.stock_quantity ?? null;
+  const variantOutOfStock =
+    hasVariants && typeof variantStock === "number" && variantStock <= 0;
+
   // Strikethrough only when the B2B rate is genuinely cheaper than the
   // public selling price.
   const showB2BDiscount =
@@ -583,6 +637,50 @@ export default function ProductDetailPage() {
                 </div>
               )}
 
+              {/* SIZE SELECTOR — only when this product carries variants */}
+              {hasVariants && (
+                <div className="bg-white border border-heer-sand rounded-2xl p-4 shadow-sm" data-testid="block-size-selector">
+                  <div className="flex items-baseline justify-between mb-2.5">
+                    <p className="font-accent text-[11px] uppercase tracking-wider text-heer-muted">
+                      Size{selectedVariant?.name ? <>: <span className="text-heer-text font-semibold normal-case tracking-normal">{selectedVariant.name}</span></> : null}
+                    </p>
+                    {variants.length > 1 && (
+                      <p className="font-body text-[11px] text-heer-muted">{variants.length} sizes</p>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {variants.map((v) => {
+                      const out = typeof v.stock_quantity === "number" && v.stock_quantity <= 0;
+                      const active = v.id === selectedVariantId;
+                      return (
+                        <button
+                          key={v.id}
+                          type="button"
+                          onClick={() => setSelectedVariantId(v.id)}
+                          disabled={out}
+                          className={cn(
+                            "min-w-[3.25rem] px-3 py-2 rounded-lg border font-accent text-sm font-medium transition-all",
+                            active
+                              ? "border-heer-terra bg-heer-terra text-white shadow-[0_3px_10px_rgba(192,92,50,0.25)]"
+                              : "border-heer-sand bg-white text-heer-text hover:border-heer-terra/50 hover:bg-heer-stone/40",
+                            out && "opacity-50 line-through cursor-not-allowed hover:border-heer-sand hover:bg-white",
+                          )}
+                          data-testid={`button-variant-${v.id}`}
+                          aria-pressed={active}
+                        >
+                          {v.name ?? "—"}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {variantOutOfStock && (
+                    <p className="font-body text-xs text-red-600 mt-2.5" data-testid="text-variant-out-of-stock">
+                      This size is currently out of stock.
+                    </p>
+                  )}
+                </div>
+              )}
+
               {/* PRICE BLOCK — gated by Shopping Mode */}
               <div className="bg-gradient-to-br from-white via-heer-cream-alt to-heer-stone/40 border border-heer-sand rounded-2xl p-5 shadow-sm" data-testid="block-price">
                 {isShoppingMode && hasPrice ? (
@@ -620,50 +718,63 @@ export default function ProductDetailPage() {
               {/* CTAs — single primary action, slim secondary, quiet help row */}
               <div className="space-y-3" data-testid="block-cta">
                 {/* Shopping Mode ON + price available → primary Add to Cart, slim Buy Now */}
-                {isShoppingMode && hasPrice && !isB2B && (
-                  <>
-                    <Button
-                      size="lg"
-                      onClick={() => {
-                        addItem({
-                          kind: "product",
-                          id: product.id,
-                          name: product.name,
-                          imageUrl: cartImageUrl,
-                          unit: product.unit,
-                          unitPrice: displayPrice!,
-                          slug: meta?.slug ?? product.id,
-                        });
-                        setAddedFlash(true);
-                        setTimeout(() => setAddedFlash(false), 1500);
-                      }}
-                      className="w-full h-12 gap-2 bg-heer-terra hover:bg-heer-terra-dark text-white font-accent text-sm tracking-wide shadow-[0_6px_18px_rgba(192,92,50,0.25)]"
-                      data-testid="button-add-to-cart"
-                    >
-                      <ShoppingCart className="w-4 h-4" />
-                      {addedFlash ? "Added to Cart" : "Add to Cart"}
-                    </Button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        addItem({
-                          kind: "product",
-                          id: product.id,
-                          name: product.name,
-                          imageUrl: cartImageUrl,
-                          unit: product.unit,
-                          unitPrice: displayPrice!,
-                          slug: meta?.slug ?? product.id,
-                        });
-                        openCart();
-                      }}
-                      className="w-full h-10 inline-flex items-center justify-center gap-1.5 rounded-md border border-heer-terra/30 text-heer-terra font-accent text-xs tracking-wide hover:bg-heer-terra/5 transition-colors"
-                      data-testid="button-buy-now"
-                    >
-                      <Zap className="w-3.5 h-3.5" /> Buy Now
-                    </button>
-                  </>
-                )}
+                {isShoppingMode && hasPrice && !isB2B && (() => {
+                  // For variant products, the cart line carries the variant
+                  // id+label so different sizes stack as distinct lines and
+                  // the server prices from product_variants.
+                  const cartPayload = {
+                    kind: "product" as const,
+                    id: product.id,
+                    name: product.name,
+                    imageUrl: cartImageUrl,
+                    unit: product.unit,
+                    unitPrice: displayPrice!,
+                    slug: meta?.slug ?? product.id,
+                    ...(selectedVariant
+                      ? {
+                          variantId: selectedVariant.id,
+                          variantName: selectedVariant.name?.trim() || undefined,
+                        }
+                      : {}),
+                  };
+                  // Block add-to-cart when the chosen size is sold out, or when
+                  // a variant product has no selectable variant at all.
+                  const cartDisabled = variantOutOfStock || (hasVariants && !selectedVariant);
+                  return (
+                    <>
+                      <Button
+                        size="lg"
+                        disabled={cartDisabled}
+                        onClick={() => {
+                          addItem(cartPayload);
+                          setAddedFlash(true);
+                          setTimeout(() => setAddedFlash(false), 1500);
+                        }}
+                        className="w-full h-12 gap-2 bg-heer-terra hover:bg-heer-terra-dark text-white font-accent text-sm tracking-wide shadow-[0_6px_18px_rgba(192,92,50,0.25)] disabled:opacity-60 disabled:cursor-not-allowed"
+                        data-testid="button-add-to-cart"
+                      >
+                        <ShoppingCart className="w-4 h-4" />
+                        {variantOutOfStock
+                          ? "Size Out of Stock"
+                          : addedFlash
+                            ? "Added to Cart"
+                            : "Add to Cart"}
+                      </Button>
+                      <button
+                        type="button"
+                        disabled={cartDisabled}
+                        onClick={() => {
+                          addItem(cartPayload);
+                          openCart();
+                        }}
+                        className="w-full h-10 inline-flex items-center justify-center gap-1.5 rounded-md border border-heer-terra/30 text-heer-terra font-accent text-xs tracking-wide hover:bg-heer-terra/5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+                        data-testid="button-buy-now"
+                      >
+                        <Zap className="w-3.5 h-3.5" /> Buy Now
+                      </button>
+                    </>
+                  );
+                })()}
 
                 {/* Quiet help row — text links, not loud buttons. */}
                 <div className="flex items-center justify-center gap-4 pt-1 text-xs font-accent text-heer-muted">

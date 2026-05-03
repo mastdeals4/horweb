@@ -3,8 +3,9 @@ import { createContext, useContext, useEffect, useState, useCallback, useMemo, t
 export type CartItemKind = "product" | "bundle";
 
 export interface CartItem {
-  // Stable key — `product:UUID` or `bundle:UUID`. Lets the same product live
-  // in the cart both standalone AND inside a bundle line.
+  // Stable key — `product:UUID`, `product:UUID:variantUUID` (size/option line),
+  // or `bundle:UUID`. Lets a product live in the cart standalone, inside a
+  // bundle, AND once per chosen variant — all as separate lines.
   key: string;
   kind: CartItemKind;
   // Underlying product or bundle id.
@@ -15,6 +16,10 @@ export interface CartItem {
   unitPrice: number;
   quantity: number;
   slug: string;
+  // Variant (size/option) chosen on a product line. Display-only on the
+  // client; the server re-validates and re-prices via product_variants.
+  variantId?: string;
+  variantName?: string;
   // For bundles, a snapshot of contained products for the cart UI. The server
   // re-expands authoritatively at /verify, so this is display-only.
   bundleItems?: { product_id: string; product_name: string; quantity: number }[];
@@ -28,6 +33,8 @@ interface AddItemInput {
   unit: string | null;
   unitPrice: number;
   slug: string;
+  variantId?: string;
+  variantName?: string;
   bundleItems?: { product_id: string; product_name: string; quantity: number }[];
 }
 
@@ -49,7 +56,8 @@ const CartContext = createContext<CartContextValue | null>(null);
 const STORAGE_KEY = "heer.cart.v2";
 const LEGACY_STORAGE_KEY = "heer.cart.v1";
 
-function buildKey(kind: CartItemKind, id: string): string {
+function buildKey(kind: CartItemKind, id: string, variantId?: string | null): string {
+  if (kind === "product" && variantId) return `product:${id}:${variantId}`;
   return `${kind}:${id}`;
 }
 
@@ -139,7 +147,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const addItem = useCallback((input: AddItemInput, quantity = 1) => {
     if (quantity <= 0) return;
     const kind: CartItemKind = input.kind ?? "product";
-    const key = buildKey(kind, input.id);
+    const key = buildKey(kind, input.id, input.variantId);
     setItems((prev) => {
       const idx = prev.findIndex((i) => i.key === key);
       if (idx === -1) {
@@ -155,6 +163,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
             unitPrice: input.unitPrice,
             quantity,
             slug: input.slug,
+            variantId: input.variantId,
+            variantName: input.variantName,
             bundleItems: input.bundleItems,
           },
         ];

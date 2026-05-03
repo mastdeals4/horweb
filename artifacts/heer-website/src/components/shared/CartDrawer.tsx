@@ -83,7 +83,9 @@ export function CartDrawer() {
     const apiItems = items.map((it) =>
       it.kind === "bundle"
         ? { bundle_id: it.id, quantity: it.quantity }
-        : { product_id: it.id, quantity: it.quantity },
+        : it.variantId
+          ? { product_id: it.id, variant_id: it.variantId, quantity: it.quantity }
+          : { product_id: it.id, quantity: it.quantity },
     );
 
     const { data: sessionData } = await supabase.auth.getSession();
@@ -261,6 +263,11 @@ export function CartDrawer() {
                                 {it.name}
                               </Link>
                             </div>
+                            {it.variantName && (
+                              <p className="font-body text-[11px] text-heer-muted mt-0.5" data-testid={`text-variant-${it.id}`}>
+                                Size: <span className="text-heer-text font-medium">{it.variantName}</span>
+                              </p>
+                            )}
                             <p className="font-body text-xs text-heer-muted mt-0.5">
                               ₹{it.unitPrice.toLocaleString("en-IN")}
                               {it.unit ? ` / ${it.unit}` : ""}

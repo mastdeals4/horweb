@@ -83,16 +83,22 @@ async function requireSupabaseAuth(
   next();
 }
 
-// Cart line — `product_id` XOR `bundle_id`. Validated below by refine().
+// Cart line — `product_id` XOR `bundle_id`. Optional `variant_id` may
+// accompany a `product_id` line for size/option-bearing products.
 const CartItemSchema = z
   .object({
     product_id: z.string().uuid().optional(),
+    variant_id: z.string().uuid().optional(),
     bundle_id: z.string().uuid().optional(),
     quantity: z.number().int().positive(),
   })
   .refine(
     (v) => (v.product_id != null) !== (v.bundle_id != null),
     { message: "Each cart item must have exactly one of product_id or bundle_id" },
+  )
+  .refine(
+    (v) => v.variant_id == null || v.product_id != null,
+    { message: "variant_id requires product_id" },
   );
 
 type RawCartItem = z.infer<typeof CartItemSchema>;
@@ -116,6 +122,8 @@ interface PricedItem {
   // Stamped on lines that came from a bundle. Null for plain product lines.
   bundle_id: string | null;
   bundle_name: string | null;
+  // Stamped on lines that picked a specific size/variant. Null otherwise.
+  variant_id: string | null;
 }
 
 async function isShoppingModeOn(): Promise<boolean> {
@@ -158,6 +166,14 @@ type BundleItemRow = {
   product_name?: string | null;
 };
 
+type VariantRow = {
+  id: string;
+  product_id: string;
+  name: string | null;
+  selling_price: number | null;
+  is_active: boolean;
+};
+
 async function priceCartLines(
   rawItems: RawCartItem[],
   customerId: string | null,
@@ -170,6 +186,20 @@ async function priceCartLines(
   const bundleIds = rawItems
     .filter((i) => i.bundle_id)
     .map((i) => i.bundle_id!) as string[];
+  const variantIds = rawItems
+    .filter((i) => i.variant_id)
+    .map((i) => i.variant_id!) as string[];
+
+  // ── Load variants referenced directly ────────────────────────────────
+  const variantMap = new Map<string, VariantRow>();
+  if (variantIds.length > 0) {
+    const { data: variants, error: vErr } = await sb
+      .from("product_variants")
+      .select("id, product_id, name, selling_price, is_active")
+      .in("id", variantIds);
+    if (vErr) throw new Error(`Could not load variants: ${vErr.message}`);
+    for (const v of (variants ?? []) as VariantRow[]) variantMap.set(v.id, v);
+  }
 
   // ── Load products referenced directly ────────────────────────────────
   const productMap = new Map<string, ProductRow>();
@@ -259,6 +289,38 @@ async function priceCartLines(
       const product = productMap.get(item.product_id);
       if (!product) throw new Error(`Product not found: ${item.product_id}`);
       if (!product.is_active) throw new Error(`Product not available: ${product.name}`);
+
+      // Variant path — variant.selling_price is authoritative; B2B rate
+      // cards (which key on product_id, not variant_id) are bypassed for
+      // variant lines so a 6" rate can't accidentally apply to a 12".
+      if (item.variant_id) {
+        const variant = variantMap.get(item.variant_id);
+        if (!variant) throw new Error(`Size/variant not found: ${item.variant_id}`);
+        if (!variant.is_active) {
+          throw new Error(`Size not available: ${product.name}${variant.name ? ` — ${variant.name.trim()}` : ""}`);
+        }
+        if (variant.product_id !== item.product_id) {
+          throw new Error(`Size does not belong to product: ${product.name}`);
+        }
+        const vPrice = variant.selling_price;
+        if (vPrice == null || vPrice <= 0) {
+          throw new Error(`Size has no price set: ${product.name}${variant.name ? ` — ${variant.name.trim()}` : ""}`);
+        }
+        const variantLabel = variant.name ? variant.name.trim() : null;
+        priced.push({
+          product_id: item.product_id,
+          product_name: variantLabel ? `${product.name} — ${variantLabel}` : product.name,
+          unit: product.unit,
+          quantity: item.quantity,
+          unit_price: vPrice,
+          total_price: vPrice * item.quantity,
+          bundle_id: null,
+          bundle_name: null,
+          variant_id: variant.id,
+        });
+        continue;
+      }
+
       const rate =
         rateMap.get(item.product_id) ??
         (typeof product.selling_price === "number" ? product.selling_price : null);
@@ -274,6 +336,7 @@ async function priceCartLines(
         total_price: rate * item.quantity,
         bundle_id: null,
         bundle_name: null,
+        variant_id: null,
       });
     } else if (item.bundle_id) {
       const bundle = bundleMap.get(item.bundle_id)!;
@@ -329,6 +392,7 @@ async function priceCartLines(
           total_price: lineTotal,
           bundle_id: bundle.id,
           bundle_name: bundle.name,
+          variant_id: null,
         });
       }
     }
@@ -625,6 +689,7 @@ router.post("/razorpay/verify", requireSupabaseAuth, async (req, res) => {
     unit_price: item.unit_price,
     total_price: item.total_price,
     bundle_id: item.bundle_id,
+    variant_id: item.variant_id,
   }));
 
   const { error: itemsErr } = await sb.from("sales_order_items").insert(itemRows);

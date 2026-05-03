@@ -28,6 +28,34 @@ interface Product {
     vastu_benefit: string[] | null;
   } | null;
   product_images: { url: string; is_primary: boolean; sort_order: number }[] | null;
+  product_variants: { selling_price: number | null; stock_quantity: number | null; is_active: boolean }[] | null;
+}
+
+// Compute the lowest in-stock active-variant price; returns null when the
+// product has no usable variants. Drives the "From ₹X" pill on cards.
+function variantPriceFrom(p: Product): number | null {
+  const vs = p.product_variants ?? [];
+  if (vs.length === 0) return null;
+  const usable = vs
+    .filter((v) => v.is_active)
+    .filter((v) => typeof v.selling_price === "number" && v.selling_price > 0)
+    .filter((v) => typeof v.stock_quantity !== "number" || v.stock_quantity > 0)
+    .map((v) => v.selling_price as number);
+  if (usable.length === 0) return null;
+  return Math.min(...usable);
+}
+
+// Effective stock signal for a card: when a product has variants, parent
+// stock_quantity is meaningless (the warehouse is at the variant level).
+// Returns null ("not tracked", no badge) if any active variant is in stock,
+// 0 if every active variant is out, otherwise falls back to parent stock.
+function effectiveStock(p: Product): number | null {
+  const vs = (p.product_variants ?? []).filter((v) => v.is_active);
+  if (vs.length === 0) return p.stock_quantity;
+  const anyInStock = vs.some(
+    (v) => typeof v.stock_quantity !== "number" || v.stock_quantity > 0,
+  );
+  return anyInStock ? null : 0;
 }
 
 type SortKey = "featured" | "name-asc" | "name-desc" | "price-asc" | "price-desc" | "newest";
@@ -144,7 +172,8 @@ export default function ProductsPage() {
         .from("products")
         .select(`id, name, selling_price, category, image_url, short_description, stock_quantity, created_at,
                  product_web_meta(slug, tagline, vastu_direction, vastu_benefit),
-                 product_images(url, is_primary, sort_order)`)
+                 product_images(url, is_primary, sort_order),
+                 product_variants(selling_price, stock_quantity, is_active)`)
         .eq("is_active", true)
         .eq("show_on_website", true);
 
@@ -212,12 +241,14 @@ export default function ProductsPage() {
     (maxPrice != null ? 1 : 0);
 
   // Apply price filter + sort client-side using the effective price (B2B rate
-  // when present, otherwise selling_price).
+  // when present, otherwise selling_price; falls back to min variant price
+  // for parent products that don't carry their own price).
   const visibleProducts = useMemo(() => {
     const effectivePrice = (p: Product) => {
       const r = b2bRates[p.id];
       if (typeof r === "number" && r > 0) return r;
-      return p.selling_price;
+      if (typeof p.selling_price === "number" && p.selling_price > 0) return p.selling_price;
+      return variantPriceFrom(p);
     };
     let list = products.slice();
     if (minPrice != null || maxPrice != null) {
@@ -229,8 +260,10 @@ export default function ProductsPage() {
         return true;
       });
     }
-    const stockRank = (p: Product) =>
-      typeof p.stock_quantity === "number" && p.stock_quantity <= 0 ? 1 : 0;
+    const stockRank = (p: Product) => {
+      const es = effectiveStock(p);
+      return typeof es === "number" && es <= 0 ? 1 : 0;
+    };
     list.sort((a, b) => {
       // Always push out-of-stock to the bottom regardless of sort key.
       const sa = stockRank(a), sb = stockRank(b);
@@ -524,21 +557,26 @@ export default function ProductsPage() {
                   </div>
                 ) : (
                   <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4" data-testid="grid-products">
-                    {visibleProducts.map((p) => (
-                      <ProductCard
-                        key={p.id}
-                        id={p.id}
-                        name={p.name}
-                        slug={p.product_web_meta?.slug ?? p.id}
-                        tagline={p.product_web_meta?.tagline ?? p.short_description}
-                        imageUrl={pickPrimaryImage(p.product_images, p.image_url)}
-                        category={p.category}
-                        sellingPrice={p.selling_price}
-                        vastuDirection={p.product_web_meta?.vastu_direction}
-                        b2bRate={b2bRates[p.id] ?? null}
-                        stockQuantity={p.stock_quantity}
-                      />
-                    ))}
+                    {visibleProducts.map((p) => {
+                      const pf = variantPriceFrom(p);
+                      return (
+                        <ProductCard
+                          key={p.id}
+                          id={p.id}
+                          name={p.name}
+                          slug={p.product_web_meta?.slug ?? p.id}
+                          tagline={p.product_web_meta?.tagline ?? p.short_description}
+                          imageUrl={pickPrimaryImage(p.product_images, p.image_url)}
+                          category={p.category}
+                          sellingPrice={p.selling_price}
+                          vastuDirection={p.product_web_meta?.vastu_direction}
+                          b2bRate={b2bRates[p.id] ?? null}
+                          stockQuantity={effectiveStock(p)}
+                          priceFrom={pf}
+                          hasVariants={(p.product_variants?.length ?? 0) > 0}
+                        />
+                      );
+                    })}
                   </div>
                 )}
               </>
