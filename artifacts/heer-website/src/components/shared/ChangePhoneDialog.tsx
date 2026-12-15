@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Loader2, MessageCircle, ArrowLeft, CheckCircle } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
-import { supabase } from "@/lib/supabase";
+import { apiUrl, supabase } from "@/lib/supabase";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -66,7 +66,7 @@ export function ChangePhoneDialog({ open, onOpenChange }: ChangePhoneDialogProps
     const { data: sessRes } = await supabase.auth.getSession();
     const token = sessRes.session?.access_token;
     if (!token) throw new Error("You're signed out. Please sign in again.");
-    return fetch(url, {
+    return fetch(apiUrl(url), {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

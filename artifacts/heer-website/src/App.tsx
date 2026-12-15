@@ -1,9 +1,10 @@
-import { Suspense, lazy } from "react";
+import { Component, Suspense, lazy, type ErrorInfo, type ReactNode } from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { HelmetProvider } from "react-helmet-async";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { isSupabaseConfigured, missingSupabaseEnvVars } from "@/lib/supabase";
 import { ShoppingModeProvider, useSiteStatus } from "@/context/ShoppingModeContext";
 import { AuthProvider } from "@/context/AuthContext";
 import { CartProvider } from "@/context/CartContext";
@@ -96,22 +97,93 @@ function SiteShell() {
   );
 }
 
-function App() {
+function ConfigErrorScreen() {
   return (
-    <HelmetProvider>
-      <QueryClientProvider client={queryClient}>
-        <TooltipProvider>
-          <BrowserRouter basename={import.meta.env.BASE_URL}>
-            <AuthProvider>
-              <ShoppingModeProvider>
-                <SiteShell />
-                <Toaster />
-              </ShoppingModeProvider>
-            </AuthProvider>
-          </BrowserRouter>
-        </TooltipProvider>
-      </QueryClientProvider>
-    </HelmetProvider>
+    <div className="min-h-screen flex items-center justify-center bg-heer-cream px-4 py-12">
+      <div className="max-w-lg w-full bg-white border border-heer-sand rounded-2xl p-6 sm:p-8 shadow-sm space-y-4">
+        <h1 className="font-heading text-xl font-semibold text-heer-text">
+          Configuration Required
+        </h1>
+        <p className="font-body text-sm text-heer-muted leading-relaxed">
+          The website could not connect to Supabase because the required frontend environment
+          variables are missing:
+        </p>
+        <ul className="list-disc list-inside font-mono text-xs bg-heer-stone/40 rounded-lg p-3 space-y-1 text-heer-text">
+          {missingSupabaseEnvVars.map((name) => (
+            <li key={name}>{name}</li>
+          ))}
+        </ul>
+        <p className="font-body text-xs text-heer-muted leading-relaxed">
+          Add these variables to your Bolt environment (or{" "}
+          <code>artifacts/heer-website/.env</code>) and reload the preview.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+class AppErrorBoundary extends Component<
+  { children: ReactNode },
+  { error: Error | null }
+> {
+  state: { error: Error | null } = { error: null };
+
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error("Unhandled application error:", error, info);
+  }
+
+  render() {
+    if (this.state.error) {
+      return (
+        <div className="min-h-screen flex items-center justify-center bg-heer-cream px-4 py-12">
+          <div className="max-w-lg w-full bg-white border border-heer-sand rounded-2xl p-6 sm:p-8 shadow-sm space-y-4">
+            <h1 className="font-heading text-xl font-semibold text-heer-text">
+              Something went wrong
+            </h1>
+            <p className="font-body text-sm text-heer-muted">
+              {this.state.error.message || "An unexpected error occurred while rendering this page."}
+            </p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="px-4 py-2 rounded-lg bg-heer-terra text-white text-sm font-medium hover:opacity-90"
+            >
+              Reload Page
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+function App() {
+  if (!isSupabaseConfigured) {
+    return <ConfigErrorScreen />;
+  }
+
+  return (
+    <AppErrorBoundary>
+      <HelmetProvider>
+        <QueryClientProvider client={queryClient}>
+          <TooltipProvider>
+            <BrowserRouter basename={import.meta.env.BASE_URL}>
+              <AuthProvider>
+                <ShoppingModeProvider>
+                  <SiteShell />
+                  <Toaster />
+                </ShoppingModeProvider>
+              </AuthProvider>
+            </BrowserRouter>
+          </TooltipProvider>
+        </QueryClientProvider>
+      </HelmetProvider>
+    </AppErrorBoundary>
   );
 }
 

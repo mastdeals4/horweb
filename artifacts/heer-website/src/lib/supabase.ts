@@ -1,16 +1,28 @@
 import { createClient } from "@supabase/supabase-js";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string;
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
+const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() ?? "";
+const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim() ?? "";
 
-if (!supabaseUrl || !supabaseAnonKey) {
-  throw new Error(
-    "Missing Supabase environment variables. Ensure VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY are set.",
-  );
+export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
+
+export const missingSupabaseEnvVars: string[] = [
+  ...(!supabaseUrl ? ["VITE_SUPABASE_URL"] : []),
+  ...(!supabaseAnonKey ? ["VITE_SUPABASE_ANON_KEY"] : []),
+];
+
+// Never throw at module load time — if env vars are missing, App.tsx renders
+// a clear configuration error screen instead of a blank white page.
+export const supabase: SupabaseClient = createClient(
+  supabaseUrl || "https://placeholder.invalid",
+  supabaseAnonKey || "placeholder-anon-key",
+);
+
+const apiBaseUrl = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").replace(/\/$/, "");
+
+export function apiUrl(path: string): string {
+  return apiBaseUrl ? `${apiBaseUrl}${path}` : path;
 }
-
-export const supabase: SupabaseClient = createClient(supabaseUrl, supabaseAnonKey);
 
 // Database type — verified against the live ERP schema (project gtyxjbpbsvzdqfiamnvh)
 // on 2026-05-02 by querying the live REST API. Only fields the website actually

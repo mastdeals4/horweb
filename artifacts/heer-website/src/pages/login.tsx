@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useLocation, Link } from "react-router-dom";
 import { Eye, EyeOff, LogIn, UserPlus, Mail, KeyRound, Loader2, CheckCircle, MessageCircle, ArrowLeft } from "lucide-react";
-import { supabase } from "@/lib/supabase";
+import { apiUrl, supabase } from "@/lib/supabase";
 import { Layout } from "@/components/layout/Layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -170,7 +170,7 @@ export default function LoginPage() {
     }
     setOtpLoading(true);
     try {
-      const res = await fetch("/api/auth/otp/send", {
+      const res = await fetch(apiUrl("/api/auth/otp/send"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ phone: local }),
@@ -208,7 +208,7 @@ export default function LoginPage() {
     }
     setOtpLoading(true);
     try {
-      const res = await fetch("/api/auth/otp/verify", {
+      const res = await fetch(apiUrl("/api/auth/otp/verify"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ phone: local, code: otpCode }),

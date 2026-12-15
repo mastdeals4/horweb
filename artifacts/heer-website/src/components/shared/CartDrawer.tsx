@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { openRazorpayCheckout } from "@/lib/razorpay";
-import { supabase } from "@/lib/supabase";
+import { apiUrl, supabase } from "@/lib/supabase";
 
 type CheckoutStep = "cart" | "details" | "processing" | "success" | "error";
 
@@ -90,7 +90,7 @@ export function CartDrawer() {
         const { data: sessionData } = await supabase.auth.getSession();
         const token = sessionData.session?.access_token;
         if (!token) return;
-        const r = await fetch("/api/shipping/quote", {
+        const r = await fetch(apiUrl("/api/shipping/quote"), {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
           body: JSON.stringify({ items: apiItems }),
@@ -203,7 +203,7 @@ export function CartDrawer() {
     // the success screen with the "we'll contact you" copy.
     if (shipQuote?.requires_shipping_quote) {
       try {
-        const quoteRes = await fetch("/api/checkout/quote-request", {
+        const quoteRes = await fetch(apiUrl("/api/checkout/quote-request"), {
           method: "POST",
           headers: authHeaders,
           body: JSON.stringify({
@@ -230,7 +230,7 @@ export function CartDrawer() {
     }
 
     try {
-      const orderRes = await fetch("/api/razorpay/order", {
+      const orderRes = await fetch(apiUrl("/api/razorpay/order"), {
         method: "POST",
         headers: authHeaders,
         body: JSON.stringify({ items: apiItems }),
@@ -273,7 +273,7 @@ export function CartDrawer() {
             if (settled) return;
             settled = true;
             try {
-              const verifyRes = await fetch("/api/razorpay/verify", {
+              const verifyRes = await fetch(apiUrl("/api/razorpay/verify"), {
                 method: "POST",
                 headers: authHeaders,
                 body: JSON.stringify({
