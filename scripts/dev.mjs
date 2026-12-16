@@ -1,5 +1,14 @@
 import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import net from "node:net";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const rootEnvPath = resolve(__dirname, "../.env");
+if (existsSync(rootEnvPath) && typeof process.loadEnvFile === "function") {
+  process.loadEnvFile(rootEnvPath);
+}
 
 const children = [];
 let shuttingDown = false;
@@ -78,19 +87,19 @@ async function main() {
   if (await isPortInUse(apiPort)) {
     console.log(`[dev] port ${apiPort} already in use — API server already running`);
   } else {
-    await runAndWait("api-server", "pnpm", ["--filter", "@workspace/api-server", "run", "build"]);
-    startDaemon("api-server", "pnpm", ["--filter", "@workspace/api-server", "run", "start"], {
+    await runAndWait("server", "pnpm", ["--filter", "./server", "run", "build"]);
+    startDaemon("server", "pnpm", ["--filter", "./server", "run", "start"], {
       NODE_ENV: process.env.NODE_ENV ?? "development",
       PORT: String(apiPort),
     });
-    await waitForHttp(`http://127.0.0.1:${apiPort}/api/healthz`, "api-server");
+    await waitForHttp(`http://127.0.0.1:${apiPort}/api/healthz`, "server");
     console.log(`[dev] api-server ready on http://localhost:${apiPort}`);
   }
 
   if (await isPortInUse(webPort)) {
     console.log(`[dev] port ${webPort} already in use — frontend already running`);
   } else {
-    startDaemon("heer-website", "pnpm", ["--filter", "@workspace/heer-website", "run", "dev"], {
+    startDaemon("heer-website", "pnpm", ["run", "dev:web"], {
       PORT: String(webPort),
       BASE_PATH: process.env.BASE_PATH ?? "/",
     });
