@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   ArrowRight,
   Shield,
@@ -17,6 +17,7 @@ import {
   Briefcase,
   Coins,
   Brain,
+  Search,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/context/AuthContext";
@@ -167,6 +168,8 @@ const STEPS = [
 ];
 
 export default function HomePage() {
+  const navigate = useNavigate();
+  const [heroSearch, setHeroSearch] = useState("");
   const { profile } = useAuth();
   const { settings } = useWebsiteSettings();
   const { taxonomy } = useTaxonomy();
@@ -294,58 +297,72 @@ export default function HomePage() {
         description="Shop authentic Vastu remedies, healing crystals, pyramids, feng shui products, yantras and dowsing tools curated by Prachi Fulfagar."
       />
 
-      {/* ══ 1. EDITORIAL HERO ═══════════════════════════════════════════════ */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-[#FAF5EC] via-[#F4EBDD] to-[#EDE1CE] border-b border-heer-sand">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 lg:py-20">
-          <div className="grid lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-            {/* Left Copy */}
-            <div className="lg:col-span-6 space-y-5">
-              <div className="inline-flex items-center gap-2.5">
-                <span className="w-6 h-px bg-heer-terra/60" />
-                <span className="font-accent text-[11px] uppercase tracking-[0.24em] text-heer-terra font-semibold">
+      {/* ══ 1. COMPACT EDITORIAL HERO ═══════════════════════════════════════ */}
+      <section className="relative overflow-hidden bg-heer-cream-alt/70 border-b border-heer-sand">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+          <div className="grid lg:grid-cols-12 gap-6 lg:gap-10 items-center">
+            {/* Left Copy + Inline Search */}
+            <div className="lg:col-span-7 space-y-3.5">
+              <div className="inline-flex items-center gap-2">
+                <span className="w-5 h-px bg-heer-terra/60" />
+                <span className="font-accent text-[10px] uppercase tracking-[0.22em] text-heer-terra font-semibold">
                   {settings.website_display_name}
                 </span>
               </div>
 
-              <h1 className="font-heading text-4xl sm:text-5xl lg:text-[54px] font-semibold text-heer-text leading-[1.08] tracking-tight">
+              <h1 className="font-heading text-3xl sm:text-4xl lg:text-[42px] font-semibold text-heer-text leading-[1.1] tracking-tight">
                 Ancient wisdom,{" "}
                 <span className="text-heer-terra italic font-normal">thoughtfully brought</span>{" "}
                 into modern homes.
               </h1>
 
-              <p className="font-body text-heer-muted text-base sm:text-lg leading-relaxed max-w-xl">
-                Authentic Vastu remedies, natural healing crystals, copper pyramids, and yantras —
-                each selected with care by Prachi Fulfagar for everyday home and workspace harmony.
+              <p className="font-body text-heer-muted text-sm sm:text-base leading-relaxed max-w-xl">
+                Authentic Vastu remedies, natural healing crystals, copper pyramids, and yantras curated for everyday home and workspace harmony.
               </p>
 
-              <div className="flex flex-wrap items-center gap-3 pt-1">
+              {/* Inline Search / Discovery */}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const q = heroSearch.trim();
+                  navigate(q ? `/products?q=${encodeURIComponent(q)}` : "/products");
+                }}
+                className="flex flex-col sm:flex-row gap-2 max-w-lg pt-1"
+              >
+                <div className="relative flex-1">
+                  <Search className="w-4 h-4 text-heer-muted absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="search"
+                    value={heroSearch}
+                    onChange={(e) => setHeroSearch(e.target.value)}
+                    placeholder="Search crystals, copper pyramids, Aura Powder..."
+                    className="w-full h-10 pl-9 pr-3 rounded-lg bg-white border border-heer-sand text-sm font-body text-heer-text focus:outline-none focus:ring-2 focus:ring-heer-terra/25"
+                    data-testid="input-hero-search"
+                  />
+                </div>
                 <Button
-                  asChild
-                  size="lg"
-                  className="bg-heer-terra hover:bg-heer-terra-dark text-white gap-2 font-accent text-sm tracking-wide shadow-sm"
+                  type="submit"
+                  className="h-10 px-5 bg-heer-terra hover:bg-heer-terra-dark text-white font-accent text-xs tracking-wide"
                   data-testid="button-hero-shop"
                 >
-                  <Link to="/products">
-                    Explore Remedies <ArrowRight className="w-4 h-4" />
-                  </Link>
+                  Explore Remedies <ArrowRight className="w-3.5 h-3.5 ml-1.5" />
                 </Button>
                 <Button
                   asChild
-                  size="lg"
                   variant="outline"
-                  className="gap-2 font-accent text-sm border-heer-terra/35 text-heer-terra hover:bg-heer-terra/5 bg-white/70"
+                  className="h-10 px-4 font-accent text-xs border-heer-sand bg-white text-heer-text hover:bg-heer-cream"
                   data-testid="button-hero-guide"
                 >
                   <Link to="/vastu-guide">
-                    <Compass className="w-4 h-4" /> Vastu Guide
+                    <Compass className="w-3.5 h-3.5 mr-1.5 text-heer-terra" /> Vastu Guide
                   </Link>
                 </Button>
-              </div>
+              </form>
 
               {productCount != null && productCount > 0 && (
-                <div className="pt-3 flex items-center gap-6 text-xs font-accent text-heer-muted">
+                <div className="pt-1 flex items-center gap-4 text-xs font-accent text-heer-muted">
                   <span
-                    className="inline-flex items-center gap-2 bg-white/80 border border-heer-sand rounded-full px-3.5 py-1.5 text-heer-text"
+                    className="inline-flex items-center gap-1.5 bg-white border border-heer-sand rounded-full px-3 py-1 text-heer-text"
                     data-testid="hero-product-count-badge"
                   >
                     <span className="w-1.5 h-1.5 rounded-full bg-heer-terra" />
@@ -356,64 +373,26 @@ export default function HomePage() {
               )}
             </div>
 
-            {/* Right: Genuine Product Photography Showcase */}
-            <div className="lg:col-span-6 relative">
-              <div className="grid grid-cols-12 gap-3 sm:gap-4 items-stretch">
-                {heroGallery[0] ? (
-                  <Link
-                    to={`/products/${heroGallery[0].slug}`}
-                    className="col-span-7 group relative rounded-2xl overflow-hidden bg-white border border-heer-sand shadow-[0_18px_48px_rgba(36,22,16,0.10)] aspect-[4/5]"
-                  >
+            {/* Right: Compact Genuine Product Photography Strip */}
+            <div className="lg:col-span-5 hidden sm:grid grid-cols-3 gap-2.5">
+              {heroGallery.map((item) => (
+                <Link
+                  key={item.id}
+                  to={`/products/${item.slug}`}
+                  className="group bg-white border border-heer-sand rounded-xl p-2 hover:border-heer-terra/40 transition-all flex flex-col"
+                >
+                  <div className="aspect-square w-full overflow-hidden rounded-lg bg-heer-cream/50 flex items-center justify-center">
                     <img
-                      src={heroGallery[0].img!}
-                      alt={heroGallery[0].name}
-                      className="w-full h-full object-contain p-4 animate-hero-drift group-hover:scale-105 transition-transform duration-700"
+                      src={item.img!}
+                      alt={item.name}
+                      className="w-full h-full object-contain p-1.5 group-hover:scale-105 transition-transform duration-300"
                     />
-                    <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-heer-text/80 via-heer-text/30 to-transparent p-4 text-white">
-                      {heroGallery[0].cat && (
-                        <p className="font-accent text-[9px] uppercase tracking-widest text-heer-gold-light">
-                          {heroGallery[0].cat}
-                        </p>
-                      )}
-                      <p className="font-heading text-sm sm:text-base font-medium line-clamp-1">
-                        {heroGallery[0].name}
-                      </p>
-                    </div>
-                  </Link>
-                ) : (
-                  <div className="col-span-7 rounded-2xl bg-heer-stone border border-heer-sand aspect-[4/5] flex items-center justify-center">
-                    <AnimatedVastuCompass className="w-48 h-48" />
                   </div>
-                )}
-
-                <div className="col-span-5 flex flex-col gap-3 sm:gap-4">
-                  {[heroGallery[1], heroGallery[2]].map((item, idx) =>
-                    item ? (
-                      <Link
-                        key={item.id}
-                        to={`/products/${item.slug}`}
-                        className="group relative flex-1 rounded-2xl overflow-hidden bg-white border border-heer-sand shadow-sm hover:border-heer-terra/40 transition-all"
-                      >
-                        <img
-                          src={item.img!}
-                          alt={item.name}
-                          className="w-full h-full object-contain p-3 group-hover:scale-105 transition-transform duration-500"
-                        />
-                        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-heer-text/75 to-transparent p-2.5 text-white">
-                          <p className="font-heading text-xs font-medium line-clamp-1">{item.name}</p>
-                        </div>
-                      </Link>
-                    ) : (
-                      <div
-                        key={idx}
-                        className="flex-1 rounded-2xl bg-heer-stone/60 border border-heer-sand flex items-center justify-center"
-                      >
-                        <Sparkles className="w-6 h-6 text-heer-gold/60" />
-                      </div>
-                    ),
-                  )}
-                </div>
-              </div>
+                  <p className="font-heading text-[11px] font-medium text-heer-text line-clamp-1 mt-1.5">
+                    {item.name}
+                  </p>
+                </Link>
+              ))}
             </div>
           </div>
         </div>
@@ -435,52 +414,45 @@ export default function HomePage() {
         </div>
       </div>
 
-      {/* ══ 3. SHOP BY CONCERN ══════════════════════════════════════════════ */}
-      <section className="py-14 sm:py-16 bg-heer-cream">
+      {/* ══ 3. SHOP BY CONCERN (COMPACT ABOVE-THE-FOLD) ═════════════════════ */}
+      <section className="py-8 sm:py-10 bg-heer-cream">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <Reveal>
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
-              <div>
-                <p className="font-accent text-[10px] uppercase tracking-[0.22em] text-heer-olive font-semibold mb-1.5">
-                  Purpose-Led Curation
-                </p>
-                <h2 className="font-heading text-3xl sm:text-4xl text-heer-text font-semibold">
-                  Shop by Concern
-                </h2>
-              </div>
-              <Link
-                to="/products"
-                className="font-accent text-xs font-medium text-heer-terra hover:underline inline-flex items-center gap-1"
-              >
-                Explore all filters <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
+          <div className="flex items-end justify-between gap-4 mb-5">
+            <div>
+              <p className="font-accent text-[10px] uppercase tracking-[0.22em] text-heer-terra font-semibold mb-1">
+                Purpose-Led Curation
+              </p>
+              <h2 className="font-heading text-2xl sm:text-3xl text-heer-text font-semibold">
+                Shop by Concern
+              </h2>
             </div>
+            <Link
+              to="/products"
+              className="font-accent text-xs font-medium text-heer-terra hover:underline inline-flex items-center gap-1"
+            >
+              All filters <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" data-testid="grid-concerns">
-              {CONCERNS.map((c) => {
-                const Icon = c.icon;
-                return (
-                  <Link
-                    key={c.label}
-                    to={`/products?benefit=${encodeURIComponent(c.filter)}`}
-                    className="group bg-white border border-heer-sand rounded-2xl p-5 flex items-start gap-4 hover:border-heer-terra/40 hover:shadow-md transition-all"
-                  >
-                    <div className="w-11 h-11 rounded-xl bg-heer-olive-soft text-heer-olive flex items-center justify-center shrink-0 group-hover:bg-heer-terra group-hover:text-white transition-colors">
-                      <Icon className="w-5 h-5" />
-                    </div>
-                    <div className="min-w-0">
-                      <h3 className="font-heading text-lg font-semibold text-heer-text group-hover:text-heer-terra transition-colors">
-                        {c.label}
-                      </h3>
-                      <p className="font-body text-xs sm:text-sm text-heer-muted mt-0.5 leading-relaxed">
-                        {c.desc}
-                      </p>
-                    </div>
-                  </Link>
-                );
-              })}
-            </div>
-          </Reveal>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3" data-testid="grid-concerns">
+            {CONCERNS.map((c) => {
+              const Icon = c.icon;
+              return (
+                <Link
+                  key={c.label}
+                  to={`/products?benefit=${encodeURIComponent(c.filter)}`}
+                  className="group bg-white border border-heer-sand rounded-xl p-3.5 flex flex-col gap-2 hover:border-heer-terra/40 hover:shadow-sm transition-all"
+                >
+                  <div className="w-8 h-8 rounded-lg bg-heer-cream-alt text-heer-terra flex items-center justify-center group-hover:bg-heer-terra group-hover:text-white transition-colors">
+                    <Icon className="w-4 h-4" />
+                  </div>
+                  <h3 className="font-heading text-sm font-semibold text-heer-text group-hover:text-heer-terra transition-colors leading-snug">
+                    {c.label}
+                  </h3>
+                </Link>
+              );
+            })}
+          </div>
         </div>
       </section>
 
@@ -570,15 +542,15 @@ export default function HomePage() {
       )}
 
       {/* ══ 6. FEATURED REMEDIES ════════════════════════════════════════════ */}
-      <section className="py-16 bg-gradient-to-b from-heer-cream-alt/50 to-heer-cream">
+      <section className="py-10 sm:py-12 bg-heer-cream">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <Reveal>
-            <div className="flex items-end justify-between mb-8">
+            <div className="flex items-end justify-between mb-5">
               <div>
                 <p className="font-accent text-[10px] uppercase tracking-[0.22em] text-heer-gold font-semibold mb-1">
-                  Handpicked for You
+                  Popular Remedies
                 </p>
-                <h2 className="font-heading text-3xl sm:text-4xl text-heer-text font-semibold">
+                <h2 className="font-heading text-2xl sm:text-3xl text-heer-text font-semibold">
                   Featured Remedies
                 </h2>
               </div>
@@ -586,7 +558,7 @@ export default function HomePage() {
                 asChild
                 variant="outline"
                 size="sm"
-                className="hidden sm:flex gap-1.5 border-heer-terra/30 text-heer-terra hover:bg-heer-terra/5 font-accent text-xs"
+                className="hidden sm:flex gap-1.5 border-heer-terra/30 text-heer-terra hover:bg-heer-cream-alt font-accent text-xs"
                 data-testid="button-view-all-products"
               >
                 <Link to="/products">
@@ -596,11 +568,11 @@ export default function HomePage() {
             </div>
 
             {loading ? (
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-                {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
-                  <div key={i} className="bg-white rounded-2xl border border-heer-sand animate-pulse">
-                    <div className="aspect-[4/5] bg-heer-stone rounded-t-2xl" />
-                    <div className="p-3.5 space-y-2">
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-3.5">
+                {[1, 2, 3, 4, 5].map((i) => (
+                  <div key={i} className="bg-white rounded-[10px] border border-heer-sand animate-pulse">
+                    <div className="aspect-square max-h-[188px] bg-heer-stone rounded-t-[10px]" />
+                    <div className="p-3 space-y-2">
                       <div className="h-3 bg-heer-stone rounded w-3/4" />
                       <div className="h-3 bg-heer-stone rounded w-1/2" />
                     </div>
@@ -608,12 +580,12 @@ export default function HomePage() {
                 ))}
               </div>
             ) : products.length === 0 ? (
-              <div className="text-center py-12 bg-white/70 rounded-2xl border border-heer-sand">
+              <div className="text-center py-10 bg-white rounded-xl border border-heer-sand">
                 <p className="font-heading text-heer-text">Remedies arriving soon.</p>
               </div>
             ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5" data-testid="grid-featured-products">
-                {products.map((p) => (
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-3.5" data-testid="grid-featured-products">
+                {products.slice(0, 5).map((p) => (
                   <ProductCard
                     key={p.id}
                     id={p.id}

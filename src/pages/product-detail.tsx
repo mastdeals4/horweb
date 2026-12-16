@@ -169,7 +169,7 @@ function ThumbnailRow({
             key={img.id}
             type="button"
             onClick={() => onSelect(i)}
-            className={`shrink-0 w-20 sm:w-[22%] aspect-square bg-white rounded-xl border-2 overflow-hidden transition-all ${
+            className={`shrink-0 w-16 h-16 bg-white rounded-lg border-2 overflow-hidden transition-all ${
               i === activeIdx
                 ? "border-heer-terra"
                 : "border-heer-sand opacity-60 hover:opacity-100"
@@ -723,9 +723,9 @@ export default function ProductDetailPage() {
           <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] gap-8 lg:gap-14 mb-10 items-start">
 
             {/* ── LEFT: Image gallery ─────────────────────────────────── */}
-            <div className="space-y-3 lg:sticky lg:top-24 lg:max-w-[460px]">
-              {/* Main image — softer, contained framing */}
-              <div className="relative bg-gradient-to-br from-white via-heer-cream-alt/40 to-heer-stone/30 rounded-2xl border border-heer-sand/70 overflow-hidden shadow-[0_4px_20px_rgba(192,92,50,0.06)]" data-testid="product-image-container">
+            <div className="space-y-3 lg:sticky lg:top-24 lg:max-w-[420px]">
+              {/* Main image — moderate size, crisp white surface */}
+              <div className="relative bg-white rounded-xl border border-heer-sand overflow-hidden shadow-sm" data-testid="product-image-container">
                 <div
                   className="aspect-square overflow-hidden cursor-pointer relative touch-pan-y"
                   onMouseEnter={() => setZoomActive(true)}

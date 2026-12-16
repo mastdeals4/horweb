@@ -7,21 +7,22 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  /* HEER Brand Colours — Warm Ivory, Terracotta, Walnut & Muted Olive */
-  --color-heer-terra: #B8532A;
-  --color-heer-terra-light: #CE6A42;
-  --color-heer-terra-dark: #9A411E;
-  --color-heer-cream: #FAF5EC;
-  --color-heer-cream-alt: #F3EBDD;
-  --color-heer-gold: #B07C4F;
-  --color-heer-gold-light: #CCA075;
-  --color-heer-olive: #5E6B4F;
-  --color-heer-olive-soft: #ECEFE7;
-  --color-heer-text: #241610;
-  --color-heer-stone: #EFE7DA;
-  --color-heer-sand: #E2D4C0;
+  /* HEER Eucalyptus & Porcelain Palette */
+  --color-heer-terra: #354B40;        /* Deep Eucalyptus — primary actions & headings */
+  --color-heer-terra-light: #4A6658;
+  --color-heer-terra-dark: #283A31;
+  --color-heer-cream: #F6F7F2;        /* Porcelain background */
+  --color-heer-cream-alt: #E7EDE6;    /* Pale Eucalyptus surface */
+  --color-heer-gold: #B9785D;         /* Muted Copper accent (5%) */
+  --color-heer-gold-light: #CFA08B;
+  --color-heer-olive: #354B40;
+  --color-heer-olive-soft: #E7EDE6;
+  --color-heer-sage: #AAB9AA;
+  --color-heer-text: #303A35;         /* Soft Charcoal body & headings */
+  --color-heer-stone: #E7EDE6;        /* Pale Eucalyptus secondary surface */
+  --color-heer-sand: #E0E5DD;         /* Soft border */
   --color-heer-green: #10B981;
-  --color-heer-muted: #6E574B;
+  --color-heer-muted: #525F58;        /* High-contrast muted charcoal */
   --color-heer-white: #FFFFFF;
 
   /* Keep old names as aliases so existing class refs still work */
@@ -89,37 +90,37 @@
   --elevate-1: rgba(0,0,0, .03);
   --elevate-2: rgba(0,0,0, .08);
 
-  /* Page background: warm cream */
-  --background: 36 100% 97%;          /* #FDF6ED */
-  --foreground: 15 40% 12%;           /* #2C1810 */
+  /* Page background: porcelain */
+  --background: 72 25% 96%;           /* #F6F7F2 */
+  --foreground: 150 9% 21%;           /* #303A35 */
 
-  --border: 30 35% 83%;               /* sandy border #E4D5C4 */
+  --border: 98 14% 88%;               /* #E0E5DD */
 
-  --card: 36 80% 99%;                 /* almost white warm */
-  --card-foreground: 15 40% 12%;
-  --card-border: 30 35% 87%;
+  --card: 0 0% 100%;                  /* #FFFFFF */
+  --card-foreground: 150 9% 21%;
+  --card-border: 98 14% 88%;
 
-  --sidebar: 36 60% 95%;
-  --sidebar-foreground: 15 40% 12%;
-  --sidebar-border: 30 35% 83%;
-  --sidebar-primary: 17 61% 47%;      /* terracotta */
+  --sidebar: 110 18% 92%;             /* #E7EDE6 */
+  --sidebar-foreground: 150 9% 21%;
+  --sidebar-border: 98 14% 88%;
+  --sidebar-primary: 150 17% 25%;     /* #354B40 Deep Eucalyptus */
   --sidebar-primary-foreground: 0 0% 100%;
-  --sidebar-accent: 30 40% 91%;       /* warm stone */
-  --sidebar-accent-foreground: 17 61% 35%;
-  --sidebar-ring: 17 61% 47%;
+  --sidebar-accent: 110 18% 92%;
+  --sidebar-accent-foreground: 150 17% 25%;
+  --sidebar-ring: 150 17% 25%;
 
   --popover: 0 0% 100%;
-  --popover-foreground: 15 40% 12%;
-  --popover-border: 30 35% 83%;
+  --popover-foreground: 150 9% 21%;
+  --popover-border: 98 14% 88%;
 
-  --primary: 17 61% 47%;              /* #C05C32 terracotta */
+  --primary: 150 17% 25%;             /* #354B40 Deep Eucalyptus */
   --primary-foreground: 0 0% 100%;
 
-  --secondary: 30 40% 91%;            /* warm stone #F0E8DE */
-  --secondary-foreground: 17 61% 35%;
+  --secondary: 110 18% 92%;           /* #E7EDE6 Pale Eucalyptus */
+  --secondary-foreground: 150 17% 25%;
 
-  --muted: 30 30% 95%;                /* very light warm muted */
-  --muted-foreground: 18 22% 45%;     /* warm brown #7A6153 */
+  --muted: 110 14% 94%;
+  --muted-foreground: 147 8% 35%;     /* #525F58 */
 
   --accent: 28 40% 55%;               /* gold #B8835A */
   --accent-foreground: 0 0% 100%;

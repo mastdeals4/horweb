@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { MessageCircle, ShoppingCart, ArrowRight, Package, MapPin, Heart, Plus, Check } from "lucide-react";
+import { MessageCircle, ShoppingCart, ArrowRight, Package, MapPin, Heart, Plus, Check, Eye } from "lucide-react";
 import { useShoppingMode } from "@/context/ShoppingModeContext";
 import { useAuth } from "@/context/AuthContext";
 import { useWishlist } from "@/context/WishlistContext";
 import { useCart } from "@/context/CartContext";
 import { InquiryModal } from "./InquiryModal";
+import { ProductQuickView } from "./ProductQuickView";
 import { cn } from "@/lib/utils";
 
 interface ProductCardProps {
@@ -21,11 +22,13 @@ interface ProductCardProps {
   vastuBenefit?: string[] | null;
   b2bRate?: number | null;
   stockQuantity?: number | null;
-  // When the product has size/option variants, the listing passes the
-  // minimum in-stock variant price so the card can show "From ₹X" instead
-  // of "Price on Request" (parent products typically have selling_price=0).
+  // Minimum in-stock variant price so cards show "From ₹X" when needed.
   priceFrom?: number | null;
   hasVariants?: boolean;
+  weightGrams?: number | null;
+  weightUnit?: string | null;
+  unit?: string | null;
+  productType?: string | null;
   className?: string;
 }
 
@@ -44,6 +47,10 @@ export function ProductCard({
   stockQuantity,
   priceFrom,
   hasVariants,
+  weightGrams,
+  weightUnit,
+  unit,
+  productType,
   className,
 }: ProductCardProps) {
   const { isShoppingMode } = useShoppingMode();
@@ -51,6 +58,7 @@ export function ProductCard({
   const { has: inWishlist, toggle: toggleWishlist } = useWishlist();
   const { addItem, openCart } = useCart();
   const [inquiryOpen, setInquiryOpen] = useState(false);
+  const [quickViewOpen, setQuickViewOpen] = useState(false);
   // Brief "Added ✓" confirmation state on the quick-add tile so the
   // customer gets visible feedback without yanking the cart drawer open
   // every time. Resets after 1.4s.
@@ -105,12 +113,12 @@ export function ProductCard({
     <>
       <div
         className={cn(
-          "group bg-white rounded-2xl border border-heer-sand/90 overflow-hidden hover:border-heer-terra/40 hover:shadow-[0_12px_32px_rgba(36,22,16,0.08)] transition-all duration-300 flex flex-col relative",
+          "group bg-white rounded-[10px] border border-heer-sand overflow-hidden hover:border-heer-terra/45 hover:shadow-[0_6px_18px_rgba(48,58,53,0.08)] transition-all duration-200 flex flex-col relative",
           className
         )}
         data-testid={`card-product-${id}`}
       >
-        {/* Wishlist heart — top-right, always visible */}
+        {/* Wishlist heart — top-right */}
         <button
           type="button"
           onClick={(e) => {
@@ -119,10 +127,10 @@ export function ProductCard({
             toggleWishlist({ productId: id, name, slug, imageUrl: imageUrl ?? null, category: category ?? null, sellingPrice: sellingPrice ?? null });
           }}
           className={cn(
-            "absolute top-2 right-2 z-10 w-9 h-9 rounded-full flex items-center justify-center backdrop-blur-sm shadow-sm transition-colors",
+            "absolute top-2 right-2 z-10 w-8 h-8 rounded-full flex items-center justify-center backdrop-blur-sm border border-heer-sand/80 transition-colors",
             wished
-              ? "bg-heer-terra text-white"
-              : "bg-white/85 text-heer-muted hover:text-heer-terra hover:bg-white",
+              ? "bg-heer-terra text-white border-heer-terra"
+              : "bg-white/90 text-heer-muted hover:text-heer-terra hover:bg-white",
           )}
           aria-label={wished ? "Remove from wishlist" : "Add to wishlist"}
           data-testid={`button-wishlist-${id}`}
@@ -130,15 +138,15 @@ export function ProductCard({
           <Heart className={cn("w-3.5 h-3.5", wished && "fill-white")} />
         </button>
 
-        {/* Image — consistent editorial portrait frame */}
-        <Link to={`/products/${slug}`} className="block relative overflow-hidden bg-gradient-to-b from-[#F8F3EA] to-[#F1E9DC]" style={{ aspectRatio: "4 / 5" }}>
+        {/* Compact Square Image Stage (~175px on desktop) */}
+        <Link to={`/products/${slug}`} className="block relative overflow-hidden bg-white border-b border-heer-sand aspect-square max-h-[188px] w-full">
           {imageUrl ? (
             <img
               src={imageUrl}
               alt={name}
               loading="lazy"
               className={cn(
-                "w-full h-full object-contain p-3 group-hover:scale-[1.04] transition-transform duration-500 ease-out",
+                "w-full h-full object-contain p-2.5 group-hover:scale-[1.03] transition-transform duration-300 ease-out",
                 outOfStock && "grayscale opacity-70",
               )}
             />
@@ -183,44 +191,44 @@ export function ProductCard({
             </div>
           )}
 
-          {/* Quick inquire overlay on hover */}
+          {/* Quick view on hover */}
           {!outOfStock && (
-            <div className="absolute inset-0 bg-heer-terra/0 group-hover:bg-heer-terra/5 transition-colors duration-300 flex items-end justify-end p-2 opacity-0 group-hover:opacity-100">
+            <div className="absolute bottom-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
               <button
-                onClick={(e) => { e.preventDefault(); setInquiryOpen(true); }}
-                className="bg-white rounded-lg px-2.5 py-1 font-accent text-[11px] text-heer-terra font-medium shadow-sm border border-heer-terra/15 hover:bg-heer-stone transition-colors"
-                data-testid={`button-quick-inquire-${id}`}
+                type="button"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setQuickViewOpen(true);
+                }}
+                className="bg-white/95 rounded-md px-2 py-1 font-accent text-[10px] text-heer-terra font-medium shadow-sm border border-heer-sand hover:bg-heer-cream-alt inline-flex items-center gap-1"
+                data-testid={`button-quick-view-${id}`}
               >
-                Quick Inquire
+                <Eye className="w-3 h-3" /> Quick View
               </button>
             </div>
           )}
         </Link>
 
-        {/* Info — editorial spacing */}
-        <div className="p-3.5 sm:p-4 flex flex-col flex-1 gap-1.5">
-          {/* Vastu direction & primary concern */}
-          {((vastuDirection && vastuDirection.length > 0) || (vastuBenefit && vastuBenefit.length > 0)) && (
-            <div className="flex items-center justify-between gap-2">
-              {vastuDirection && vastuDirection.length > 0 ? (
-                <div className="flex items-center gap-1 min-w-0">
-                  <MapPin className="w-2.5 h-2.5 text-heer-gold shrink-0" />
-                  <span className="font-accent text-[10px] text-heer-gold tracking-wide truncate">
-                    {vastuDirection.slice(0, 2).join(" · ")}
-                  </span>
-                </div>
-              ) : <span />}
-              {vastuBenefit && vastuBenefit.length > 0 && (
-                <span className="font-accent text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-heer-olive-soft text-heer-olive shrink-0">
-                  {vastuBenefit[0]}
-                </span>
-              )}
+        {/* Compact Info */}
+        <div className="p-2.5 sm:p-3 flex flex-col flex-1 gap-1">
+          {(subCategory || category) && (
+            <span className="font-accent text-[9px] uppercase tracking-wider text-heer-gold font-semibold truncate">
+              {subCategory ?? category}
+            </span>
+          )}
+          {vastuDirection && vastuDirection.length > 0 && (
+            <div className="flex items-center gap-1 min-w-0">
+              <MapPin className="w-2.5 h-2.5 text-heer-terra shrink-0" />
+              <span className="font-accent text-[10px] text-heer-muted tracking-wide truncate">
+                {vastuDirection.slice(0, 2).join(" · ")}
+              </span>
             </div>
           )}
 
           <Link to={`/products/${slug}`}>
             <h3
-              className="font-heading text-heer-text font-medium text-sm leading-snug line-clamp-2 group-hover:text-heer-terra transition-colors"
+              className="font-heading text-heer-text font-semibold text-[13px] sm:text-sm leading-snug line-clamp-2 group-hover:text-heer-terra transition-colors"
               data-testid={`text-product-name-${id}`}
             >
               {name}
@@ -229,7 +237,7 @@ export function ProductCard({
 
           {tagline && tagline.trim().length > 0 && (
             <p
-              className="font-body text-[11px] text-heer-muted leading-snug line-clamp-1 italic"
+              className="font-body text-[11px] text-heer-muted leading-snug line-clamp-1"
               data-testid={`text-product-tagline-${id}`}
             >
               {tagline}
@@ -317,14 +325,23 @@ export function ProductCard({
               <>
                 <button
                   onClick={() => setInquiryOpen(true)}
-                  className="flex-1 flex items-center justify-center gap-1 px-2 rounded-lg border border-heer-terra/25 text-heer-terra font-accent text-[11px] font-medium hover:bg-heer-terra/5 transition-colors min-h-[44px]"
+                  className="flex-1 flex items-center justify-center gap-1 px-2 rounded-lg border border-heer-terra/25 text-heer-terra font-accent text-[11px] font-medium hover:bg-heer-cream-alt transition-colors min-h-[36px]"
                   data-testid={`button-inquiry-${id}`}
                 >
                   <MessageCircle className="w-3 h-3" /> Inquire
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setQuickViewOpen(true)}
+                  className="flex items-center justify-center px-2 rounded-lg border border-heer-sand text-heer-muted hover:text-heer-terra hover:bg-heer-cream-alt transition-colors min-h-[36px]"
+                  aria-label={`Quick view ${name}`}
+                  data-testid={`button-quick-view-inline-${id}`}
+                >
+                  <Eye className="w-3.5 h-3.5" />
+                </button>
                 <Link
                   to={`/products/${slug}`}
-                  className="flex-1 flex items-center justify-center gap-1 px-2 rounded-lg bg-heer-terra/8 text-heer-terra font-accent text-[11px] font-medium hover:bg-heer-terra/15 transition-colors min-h-[44px]"
+                  className="flex-1 flex items-center justify-center gap-1 px-2 rounded-lg bg-heer-terra text-white font-accent text-[11px] font-medium hover:bg-heer-terra-dark transition-colors min-h-[36px]"
                   data-testid={`button-view-${id}`}
                 >
                   {isShoppingMode ? <><ShoppingCart className="w-3 h-3" /> View</> : <>View <ArrowRight className="w-3 h-3" /></>}
@@ -340,6 +357,28 @@ export function ProductCard({
         onOpenChange={setInquiryOpen}
         productId={id}
         productName={name}
+      />
+
+      <ProductQuickView
+        product={{
+          id,
+          name,
+          slug,
+          imageUrl,
+          category,
+          subCategory,
+          tagline,
+          vastuDirection,
+          vastuBenefit,
+          weightGrams,
+          weightUnit,
+          unit,
+          productType,
+          sellingPrice,
+        }}
+        open={quickViewOpen}
+        onOpenChange={setQuickViewOpen}
+        onOpenInquiry={() => setInquiryOpen(true)}
       />
     </>
   );
