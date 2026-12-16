@@ -328,3 +328,79 @@ body > * { position: relative; z-index: 1; }
     inset: -1px;
   }
 }
+
+/* Editorial Blog Typography (BlockNote HTML output) */
+.heer-blog-prose {
+  --tw-prose-body: var(--color-heer-text);
+  --tw-prose-headings: var(--color-heer-text);
+  --tw-prose-links: var(--color-heer-terra);
+  --tw-prose-bold: var(--color-heer-text);
+  --tw-prose-quotes: var(--color-heer-text);
+  --tw-prose-quote-borders: var(--color-heer-terra);
+  --tw-prose-hr: var(--color-heer-sand);
+  --tw-prose-captions: var(--color-heer-muted);
+}
+
+.heer-blog-prose h1,
+.heer-blog-prose h2,
+.heer-blog-prose h3,
+.heer-blog-prose h4 {
+  font-family: var(--font-heading, 'Playfair Display', Georgia, serif);
+  color: var(--color-heer-text);
+}
+
+.heer-blog-prose a {
+  color: var(--color-heer-terra);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.heer-blog-prose blockquote {
+  background: rgba(240, 232, 222, 0.45);
+  border-left: 3px solid var(--color-heer-terra);
+  padding: 0.75rem 1.25rem;
+  border-radius: 0 0.75rem 0.75rem 0;
+  font-style: italic;
+}
+
+.heer-blog-prose figure {
+  margin: 1.75rem 0;
+}
+
+.heer-blog-prose img {
+  border-radius: 0.875rem;
+  border: 1px solid var(--color-heer-sand);
+  max-width: 100%;
+  height: auto;
+}
+
+.heer-blog-prose figcaption {
+  text-align: center;
+  font-size: 0.8125rem;
+  color: var(--color-heer-muted);
+  margin-top: 0.5rem;
+}
+
+.heer-blog-prose table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1.5rem 0;
+  font-size: 0.9375rem;
+  border: 1px solid var(--color-heer-sand);
+  border-radius: 0.75rem;
+  overflow: hidden;
+}
+
+.heer-blog-prose th {
+  background: var(--color-heer-stone);
+  color: var(--color-heer-text);
+  font-weight: 600;
+  text-align: left;
+  padding: 0.65rem 0.85rem;
+  border-bottom: 1px solid var(--color-heer-sand);
+}
+
+.heer-blog-prose td {
+  padding: 0.6rem 0.85rem;
+  border-bottom: 1px solid var(--color-heer-sand);
+}

@@ -23,7 +23,7 @@ export const SITE_KEYWORDS = [
 ];
 
 /** Canonical origin in production. window.location is used at runtime when available. */
-export const SITE_ORIGIN = "https://houseofremediesbyheer.com";
+export const SITE_ORIGIN = "https://houseofremedies.in";
 
 /** Default OG image — served from /public. */
 export const OG_IMAGE_PATH = "/opengraph.jpg";

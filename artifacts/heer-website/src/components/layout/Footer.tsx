@@ -60,6 +60,7 @@ export function Footer() {
                 { label: "Home", to: "/" },
                 { label: "All Products", to: "/products" },
                 { label: "Vastu Guide", to: "/vastu-guide" },
+                { label: "Blog", to: "/blog" },
                 { label: "Contact Us", to: "/contact" },
                 { label: "My Account", to: "/account" },
               ].map((link) => (

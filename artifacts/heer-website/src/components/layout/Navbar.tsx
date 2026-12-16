@@ -145,7 +145,10 @@ export function Navbar() {
   const location = useLocation();
   const { taxonomy, loading: taxonomyLoading } = useTaxonomy();
 
-  const isActive = (path: string) => location.pathname === path;
+  const isActive = (path: string) =>
+    path === "/blog"
+      ? location.pathname === "/blog" || location.pathname.startsWith("/blog/")
+      : location.pathname === path;
 
   return (
     <>
@@ -200,6 +203,16 @@ export function Navbar() {
                 data-testid="link-nav-vastu-guide"
               >
                 Vastu Guide
+              </Link>
+              <Link
+                to="/blog"
+                className={cn(
+                  "px-4 py-2 rounded-lg font-accent text-sm tracking-wide transition-colors",
+                  isActive("/blog") ? "text-heer-terra bg-heer-terra/8 font-semibold" : "text-heer-text/80 hover:text-heer-terra hover:bg-heer-terra/5 font-medium"
+                )}
+                data-testid="link-nav-blog"
+              >
+                Blog
               </Link>
               <Link
                 to="/contact"
@@ -350,6 +363,7 @@ export function Navbar() {
             <div className="my-1 border-t border-heer-sand/70" />
             <Link to="/wishlist" onClick={() => setMobileOpen(false)} className="block px-3 py-2.5 font-accent text-sm font-medium text-heer-text/80 hover:text-heer-terra rounded-lg hover:bg-heer-terra/5 transition-colors">My Wishlist</Link>
             <Link to="/vastu-guide" onClick={() => setMobileOpen(false)} className="block px-3 py-2.5 font-accent text-sm font-medium text-heer-text/80 hover:text-heer-terra rounded-lg hover:bg-heer-terra/5 transition-colors">Vastu Guide</Link>
+            <Link to="/blog" onClick={() => setMobileOpen(false)} className="block px-3 py-2.5 font-accent text-sm font-medium text-heer-text/80 hover:text-heer-terra rounded-lg hover:bg-heer-terra/5 transition-colors" data-testid="mobile-link-blog">Blog</Link>
             <Link to="/contact" onClick={() => setMobileOpen(false)} className="block px-3 py-2.5 font-accent text-sm font-medium text-heer-text/80 hover:text-heer-terra rounded-lg hover:bg-heer-terra/5 transition-colors">Contact</Link>
           </div>
         )}

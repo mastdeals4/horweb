@@ -1,23 +1,30 @@
 #!/usr/bin/env node
 /**
- * Generate public/sitemap.xml from the canonical taxonomy + every published
- * product. Run before deploy:  node scripts/generate-sitemap.mjs
- *
- * Reads SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY from env (already present
- * in the Replit environment via the api-server). Falls back to an empty
- * product list (still emits taxonomy + static routes) if Supabase is
- * unreachable so the script never blocks a deploy.
+ * Generate public/sitemap.xml from the canonical taxonomy, every published
+ * product, and every published House of Remedies blog post (`public_blog_hor`).
+ * Run before deploy:  node scripts/generate-sitemap.mjs
  */
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const SITE = process.env.SITE_ORIGIN ?? "https://houseofremediesbyheer.com";
+const SITE = (process.env.SITE_ORIGIN ?? "https://houseofremedies.in").replace(/\/$/, "");
 
-// Mirror of src/lib/categories.ts — kept in sync manually because the script
-// runs in plain Node without the TS compiler. If you add a main category to
-// the canonical taxonomy, mirror it here.
+async function loadLocalEnv() {
+  try {
+    const raw = await readFile(resolve(__dirname, "../.env"), "utf8");
+    const out = {};
+    for (const line of raw.split(/\r?\n/)) {
+      const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/);
+      if (m) out[m[1]] = m[2].replace(/^['"]|['"]$/g, "");
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
 const TAXONOMY = [
   { label: "Crystals",        subs: ["Crystal Bracelets for Men & Women","Tumbled Stone / Pebbles","Crystal Rings","Raw, Rough & Rocks","Healing Necklace | Jaap Mala","Healing Bags","Pendants","Zibu Symbols / Grabovoi Numbers","Zodiac Crystal Bags","Crystal Angels","Crystal Sphere (Balls)","Crystal Grid","Crystal Pyramids","Wands","Personal Pocket Stone"] },
   { label: "Pyramids",        subs: ["Copper Pyramid","Brass Pyramid","Lead Pyramid","Zinc Pyramid","Wooden Pyramid","Jiten Pyramids","Personal Pyramids"] },
@@ -32,6 +39,7 @@ const STATIC_ROUTES = [
   { loc: "/products",    priority: "0.9", changefreq: "daily"  },
   { loc: "/bundles",     priority: "0.8", changefreq: "weekly" },
   { loc: "/vastu-guide", priority: "0.7", changefreq: "monthly"},
+  { loc: "/blog",        priority: "0.9", changefreq: "daily"  },
   { loc: "/contact",     priority: "0.5", changefreq: "yearly" },
 ];
 
@@ -39,11 +47,9 @@ function escapeXml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"})[c]);
 }
 
-async function fetchProductSlugs() {
-  const base = process.env.SUPABASE_URL;
-  const key  = process.env.SUPABASE_SERVICE_ROLE_KEY;
+async function fetchProductSlugs(base, key) {
   if (!base || !key) {
-    console.warn("[sitemap] SUPABASE_URL/SERVICE_ROLE not set — emitting sitemap without product URLs");
+    console.warn("[sitemap] SUPABASE_URL/key not set — emitting sitemap without product URLs");
     return [];
   }
   try {
@@ -58,7 +64,38 @@ async function fetchProductSlugs() {
   }
 }
 
-const products = await fetchProductSlugs();
+async function fetchBlogSlugs(base, key) {
+  if (!base || !key) return [];
+  try {
+    const url = `${base.replace(/\/$/, "")}/rest/v1/public_blog_hor?select=slug,updated_at,published_at&order=published_at.desc`;
+    const res = await fetch(url, { headers: { apikey: key, Authorization: `Bearer ${key}` } });
+    if (!res.ok) throw new Error(`Supabase ${res.status}`);
+    const rows = await res.json();
+    return rows
+      .filter((r) => r.slug)
+      .map((r) => ({ slug: r.slug, lastmod: r.updated_at || r.published_at }));
+  } catch (err) {
+    console.warn("[sitemap] Failed to fetch blog slugs:", err.message);
+    return [];
+  }
+}
+
+const localEnv = await loadLocalEnv();
+const supabaseUrl =
+  process.env.SUPABASE_URL ||
+  process.env.VITE_SUPABASE_URL ||
+  localEnv.SUPABASE_URL ||
+  localEnv.VITE_SUPABASE_URL;
+const supabaseKey =
+  process.env.SUPABASE_SERVICE_ROLE_KEY ||
+  process.env.VITE_SUPABASE_ANON_KEY ||
+  process.env.SUPABASE_ANON_KEY ||
+  localEnv.VITE_SUPABASE_ANON_KEY;
+
+const [products, blogPosts] = await Promise.all([
+  fetchProductSlugs(supabaseUrl, supabaseKey),
+  fetchBlogSlugs(supabaseUrl, supabaseKey),
+]);
 const today = new Date().toISOString().slice(0, 10);
 
 const urls = [];
@@ -67,7 +104,6 @@ for (const r of STATIC_ROUTES) {
   urls.push({ loc: SITE + r.loc, lastmod: today, changefreq: r.changefreq, priority: r.priority });
 }
 
-// One canonical URL per main + per (main, sub) pair.
 for (const cat of TAXONOMY) {
   urls.push({
     loc: `${SITE}/products?category=${encodeURIComponent(cat.label)}`,
@@ -90,6 +126,15 @@ for (const p of products) {
   });
 }
 
+for (const b of blogPosts) {
+  urls.push({
+    loc: `${SITE}/blog/${b.slug}`,
+    lastmod: b.lastmod ? b.lastmod.slice(0, 10) : today,
+    changefreq: "weekly",
+    priority: "0.85",
+  });
+}
+
 const xml =
   `<?xml version="1.0" encoding="UTF-8"?>\n` +
   `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
@@ -99,9 +144,10 @@ const xml =
     `    <lastmod>${u.lastmod}</lastmod>\n` +
     `    <changefreq>${u.changefreq}</changefreq>\n` +
     `    <priority>${u.priority}</priority>\n` +
-    `  </url>`
-  ).join("\n") + "\n</urlset>\n";
+    `  </url>`,
+  ).join("\n") +
+  `\n</urlset>\n`;
 
-const outPath = resolve(__dirname, "..", "public", "sitemap.xml");
+const outPath = resolve(__dirname, "../public/sitemap.xml");
 await writeFile(outPath, xml, "utf8");
-console.log(`[sitemap] wrote ${urls.length} URLs → ${outPath}`);
+console.log(`[sitemap] wrote ${urls.length} URLs (${blogPosts.length} blog posts) → ${outPath}`);

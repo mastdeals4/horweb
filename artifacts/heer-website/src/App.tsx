@@ -22,6 +22,8 @@ const BundlesPage = lazy(() => import("@/pages/bundles"));
 const BundleDetailPage = lazy(() => import("@/pages/bundle-detail"));
 const WishlistPage = lazy(() => import("@/pages/wishlist"));
 const VastuGuidePage = lazy(() => import("@/pages/vastu-guide"));
+const BlogPage = lazy(() => import("@/pages/blog"));
+const BlogPostPage = lazy(() => import("@/pages/blog-post"));
 const LoginPage = lazy(() => import("@/pages/login"));
 const ResetPasswordPage = lazy(() => import("@/pages/reset-password"));
 const AccountPage = lazy(() => import("@/pages/account"));
@@ -57,6 +59,8 @@ function AppRoutes() {
         <Route path="/bundles/:slug" element={<BundleDetailPage />} />
         <Route path="/wishlist" element={<WishlistPage />} />
         <Route path="/vastu-guide" element={<VastuGuidePage />} />
+        <Route path="/blog" element={<BlogPage />} />
+        <Route path="/blog/:slug" element={<BlogPostPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/account" element={<AccountPage />} />
