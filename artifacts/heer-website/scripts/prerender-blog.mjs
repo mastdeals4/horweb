@@ -3,36 +3,20 @@
  * Build-time static SEO prerenderer for /blog and /blog/:slug, plus 301
  * redirect generation from `public_blog_redirects_hor` into dist/public/_redirects.
  *
- * Runs after `vite build`:
- *   - Reads dist/public/index.html
- *   - Fetches published articles from `public_blog_hor`
- *   - Emits dist/public/blog/index.html and dist/public/blog/<slug>/index.html
- *     with full SEO meta tags, Open Graph, Twitter cards, JSON-LD, and
- *     sanitized article HTML inside <div id="root"> for crawlers.
- *   - Prepends 301 redirect rules to dist/public/_redirects.
+ * Uses ONLY public Supabase credentials (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY)
+ * loaded from process.env or the monorepo root .env.
+ *
+ * Set ALLOW_INCOMPLETE_SEO=1 to permit offline/local builds without Supabase.
  */
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { loadRootSupabaseEnv } from "./root-env.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = resolve(__dirname, "../dist/public");
-const SITE = (process.env.SITE_ORIGIN ?? "https://houseofremedies.in").replace(/\/$/, "");
 const SITE_NAME = "House of Remedies by Prachi Fulfagar";
-
-async function loadLocalEnv() {
-  try {
-    const raw = await readFile(resolve(__dirname, "../.env"), "utf8");
-    const out = {};
-    for (const line of raw.split(/\r?\n/)) {
-      const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/);
-      if (m) out[m[1]] = m[2].replace(/^['"]|['"]$/g, "");
-    }
-    return out;
-  } catch {
-    return {};
-  }
-}
+const allowIncomplete = process.env.ALLOW_INCOMPLETE_SEO === "1";
 
 function escapeHtml(s) {
   return String(s ?? "").replace(/[&<>"']/g, (c) => ({
@@ -59,41 +43,46 @@ function injectHeadAndRoot(templateHtml, { headTags, rootHtml, title }) {
   return html;
 }
 
-const localEnv = await loadLocalEnv();
-const supabaseUrl =
-  process.env.VITE_SUPABASE_URL ||
-  process.env.SUPABASE_URL ||
-  localEnv.VITE_SUPABASE_URL ||
-  localEnv.SUPABASE_URL;
-const supabaseKey =
-  process.env.VITE_SUPABASE_ANON_KEY ||
-  process.env.SUPABASE_ANON_KEY ||
-  process.env.SUPABASE_SERVICE_ROLE_KEY ||
-  localEnv.VITE_SUPABASE_ANON_KEY;
+const { url: supabaseUrl, anonKey, siteOrigin: SITE } = await loadRootSupabaseEnv();
 
 let templateHtml;
 try {
   templateHtml = await readFile(resolve(DIST_DIR, "index.html"), "utf8");
 } catch (err) {
-  console.warn("[prerender-blog] dist/public/index.html not found, skipping:", err.message);
-  process.exit(0);
+  console.error("[prerender-blog] dist/public/index.html not found:", err.message);
+  process.exit(1);
 }
 
 let posts = [];
 let redirects = [];
 
-if (supabaseUrl && supabaseKey) {
+if (!supabaseUrl || !anonKey) {
+  const msg =
+    "[prerender-blog] Missing public Supabase config (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY).";
+  if (!allowIncomplete) {
+    console.error(`${msg} Set ALLOW_INCOMPLETE_SEO=1 only for intentional offline local builds.`);
+    process.exit(1);
+  }
+  console.warn(`${msg} Continuing because ALLOW_INCOMPLETE_SEO=1.`);
+} else {
   try {
     const base = supabaseUrl.replace(/\/$/, "");
-    const headers = { apikey: supabaseKey, Authorization: `Bearer ${supabaseKey}` };
+    const headers = { apikey: anonKey, Authorization: `Bearer ${anonKey}` };
     const [postsRes, redirRes] = await Promise.all([
       fetch(`${base}/rest/v1/public_blog_hor?select=*&order=published_at.desc`, { headers }),
       fetch(`${base}/rest/v1/public_blog_redirects_hor?select=old_slug,new_slug`, { headers }),
     ]);
-    if (postsRes.ok) posts = await postsRes.json();
-    if (redirRes.ok) redirects = await redirRes.json();
+    if (!postsRes.ok) throw new Error(`public_blog_hor HTTP ${postsRes.status}`);
+    if (!redirRes.ok) throw new Error(`public_blog_redirects_hor HTTP ${redirRes.status}`);
+    posts = await postsRes.json();
+    redirects = await redirRes.json();
   } catch (err) {
-    console.warn("[prerender-blog] Supabase fetch failed, emitting index shell only:", err.message);
+    const msg = `[prerender-blog] Supabase fetch failed: ${err.message}`;
+    if (!allowIncomplete) {
+      console.error(`${msg} Aborting incomplete SEO build (set ALLOW_INCOMPLETE_SEO=1 to override).`);
+      process.exit(1);
+    }
+    console.warn(`${msg} Continuing because ALLOW_INCOMPLETE_SEO=1.`);
   }
 }
 

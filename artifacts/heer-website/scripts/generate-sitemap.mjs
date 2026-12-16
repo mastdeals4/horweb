@@ -2,28 +2,19 @@
 /**
  * Generate public/sitemap.xml from the canonical taxonomy, every published
  * product, and every published House of Remedies blog post (`public_blog_hor`).
- * Run before deploy:  node scripts/generate-sitemap.mjs
+ *
+ * Uses ONLY public Supabase credentials (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY)
+ * loaded from process.env or the monorepo root .env.
+ *
+ * Set ALLOW_INCOMPLETE_SEO=1 to permit offline/local builds without Supabase.
  */
-import { readFile, writeFile } from "node:fs/promises";
-import { fileURLToPath } from "node:url";
+import { writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { loadRootSupabaseEnv } from "./root-env.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const SITE = (process.env.SITE_ORIGIN ?? "https://houseofremedies.in").replace(/\/$/, "");
-
-async function loadLocalEnv() {
-  try {
-    const raw = await readFile(resolve(__dirname, "../.env"), "utf8");
-    const out = {};
-    for (const line of raw.split(/\r?\n/)) {
-      const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/);
-      if (m) out[m[1]] = m[2].replace(/^['"]|['"]$/g, "");
-    }
-    return out;
-  } catch {
-    return {};
-  }
-}
+const allowIncomplete = process.env.ALLOW_INCOMPLETE_SEO === "1";
 
 const TAXONOMY = [
   { label: "Crystals",        subs: ["Crystal Bracelets for Men & Women","Tumbled Stone / Pebbles","Crystal Rings","Raw, Rough & Rocks","Healing Necklace | Jaap Mala","Healing Bags","Pendants","Zibu Symbols / Grabovoi Numbers","Zodiac Crystal Bags","Crystal Angels","Crystal Sphere (Balls)","Crystal Grid","Crystal Pyramids","Wands","Personal Pocket Stone"] },
@@ -48,57 +39,61 @@ function escapeXml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"})[c]);
 }
 
-async function fetchProductSlugs(base, key) {
-  if (!base || !key) {
-    console.warn("[sitemap] SUPABASE_URL/key not set — emitting sitemap without product URLs");
-    return [];
+async function fetchPublicRows(base, anonKey, path, label) {
+  const url = `${base.replace(/\/$/, "")}/rest/v1/${path}`;
+  const res = await fetch(url, {
+    headers: { apikey: anonKey, Authorization: `Bearer ${anonKey}` },
+  });
+  if (!res.ok) {
+    throw new Error(`Failed to fetch ${label} from Supabase (HTTP ${res.status})`);
   }
-  try {
-    const url = `${base.replace(/\/$/, "")}/rest/v1/product_web_meta?select=slug,updated_at&is_published=eq.true`;
-    const res = await fetch(url, { headers: { apikey: key, Authorization: `Bearer ${key}` } });
-    if (!res.ok) throw new Error(`Supabase ${res.status}`);
-    const rows = await res.json();
-    return rows.filter((r) => r.slug).map((r) => ({ slug: r.slug, lastmod: r.updated_at }));
-  } catch (err) {
-    console.warn("[sitemap] Failed to fetch product slugs:", err.message);
-    return [];
-  }
+  return res.json();
 }
 
-async function fetchBlogSlugs(base, key) {
-  if (!base || !key) return [];
+const { url: supabaseUrl, anonKey, siteOrigin: SITE } = await loadRootSupabaseEnv();
+
+let products = [];
+let blogPosts = [];
+
+if (!supabaseUrl || !anonKey) {
+  const msg =
+    "[sitemap] Missing public Supabase config (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY).";
+  if (!allowIncomplete) {
+    console.error(`${msg} Set ALLOW_INCOMPLETE_SEO=1 only for intentional offline local builds.`);
+    process.exit(1);
+  }
+  console.warn(`${msg} Continuing because ALLOW_INCOMPLETE_SEO=1.`);
+} else {
   try {
-    const url = `${base.replace(/\/$/, "")}/rest/v1/public_blog_hor?select=slug,updated_at,published_at&order=published_at.desc`;
-    const res = await fetch(url, { headers: { apikey: key, Authorization: `Bearer ${key}` } });
-    if (!res.ok) throw new Error(`Supabase ${res.status}`);
-    const rows = await res.json();
-    return rows
+    const [prodRows, blogRows] = await Promise.all([
+      fetchPublicRows(
+        supabaseUrl,
+        anonKey,
+        "product_web_meta?select=slug,updated_at&is_published=eq.true",
+        "product_web_meta",
+      ),
+      fetchPublicRows(
+        supabaseUrl,
+        anonKey,
+        "public_blog_hor?select=slug,updated_at,published_at&order=published_at.desc",
+        "public_blog_hor",
+      ),
+    ]);
+    products = prodRows.filter((r) => r.slug).map((r) => ({ slug: r.slug, lastmod: r.updated_at }));
+    blogPosts = blogRows
       .filter((r) => r.slug)
       .map((r) => ({ slug: r.slug, lastmod: r.updated_at || r.published_at }));
   } catch (err) {
-    console.warn("[sitemap] Failed to fetch blog slugs:", err.message);
-    return [];
+    const msg = `[sitemap] Supabase fetch error: ${err.message}`;
+    if (!allowIncomplete) {
+      console.error(`${msg} Aborting incomplete SEO build (set ALLOW_INCOMPLETE_SEO=1 to override).`);
+      process.exit(1);
+    }
+    console.warn(`${msg} Continuing because ALLOW_INCOMPLETE_SEO=1.`);
   }
 }
 
-const localEnv = await loadLocalEnv();
-const supabaseUrl =
-  process.env.SUPABASE_URL ||
-  process.env.VITE_SUPABASE_URL ||
-  localEnv.SUPABASE_URL ||
-  localEnv.VITE_SUPABASE_URL;
-const supabaseKey =
-  process.env.SUPABASE_SERVICE_ROLE_KEY ||
-  process.env.VITE_SUPABASE_ANON_KEY ||
-  process.env.SUPABASE_ANON_KEY ||
-  localEnv.VITE_SUPABASE_ANON_KEY;
-
-const [products, blogPosts] = await Promise.all([
-  fetchProductSlugs(supabaseUrl, supabaseKey),
-  fetchBlogSlugs(supabaseUrl, supabaseKey),
-]);
 const today = new Date().toISOString().slice(0, 10);
-
 const urls = [];
 
 for (const r of STATIC_ROUTES) {
@@ -151,4 +146,4 @@ const xml =
 
 const outPath = resolve(__dirname, "../public/sitemap.xml");
 await writeFile(outPath, xml, "utf8");
-console.log(`[sitemap] wrote ${urls.length} URLs (${blogPosts.length} blog posts) → ${outPath}`);
+console.log(`[sitemap] wrote ${urls.length} URLs (${products.length} products, ${blogPosts.length} blog posts) → ${outPath}`);
