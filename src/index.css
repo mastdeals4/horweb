@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=Inter:wght@300;400;500;600&family=Poppins:wght@400;500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,400;1,600&family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=Inter:wght@300;400;500;600&family=Poppins:wght@400;500;600&display=swap');
 
 @import "tailwindcss";
 @import "tw-animate-css";
@@ -7,19 +7,21 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  /* HEER Brand Colours — Warm Terracotta + Cream palette */
-  --color-heer-terra: #C05C32;
-  --color-heer-terra-light: #D4714A;
-  --color-heer-terra-dark: #A84B25;
-  --color-heer-cream: #FDF6ED;
-  --color-heer-cream-alt: #F5EFE6;
-  --color-heer-gold: #B8835A;
-  --color-heer-gold-light: #D4A574;
-  --color-heer-text: #2C1810;
-  --color-heer-stone: #F0E8DE;
-  --color-heer-sand: #E4D5C4;
+  /* HEER Brand Colours — Warm Ivory, Terracotta, Walnut & Muted Olive */
+  --color-heer-terra: #B8532A;
+  --color-heer-terra-light: #CE6A42;
+  --color-heer-terra-dark: #9A411E;
+  --color-heer-cream: #FAF5EC;
+  --color-heer-cream-alt: #F3EBDD;
+  --color-heer-gold: #B07C4F;
+  --color-heer-gold-light: #CCA075;
+  --color-heer-olive: #5E6B4F;
+  --color-heer-olive-soft: #ECEFE7;
+  --color-heer-text: #241610;
+  --color-heer-stone: #EFE7DA;
+  --color-heer-sand: #E2D4C0;
   --color-heer-green: #10B981;
-  --color-heer-muted: #7A6153;
+  --color-heer-muted: #6E574B;
   --color-heer-white: #FFFFFF;
 
   /* Keep old names as aliases so existing class refs still work */
@@ -403,4 +405,30 @@ body > * { position: relative; z-index: 1; }
 .heer-blog-prose td {
   padding: 0.6rem 0.85rem;
   border-bottom: 1px solid var(--color-heer-sand);
+}
+
+/* Subtle Editorial Motion (respects prefers-reduced-motion) */
+@keyframes heer-compass-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes heer-hero-drift {
+  0%, 100% { transform: scale(1) translateY(0px); }
+  50% { transform: scale(1.025) translateY(-4px); }
+}
+
+.animate-compass-slow {
+  animation: heer-compass-spin 90s linear infinite;
+}
+
+.animate-hero-drift {
+  animation: heer-hero-drift 16s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-compass-slow,
+  .animate-hero-drift {
+    animation: none !important;
+  }
 }

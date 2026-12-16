@@ -18,6 +18,7 @@ interface ProductCardProps {
   subCategory?: string | null;
   sellingPrice?: number | null;
   vastuDirection?: string[] | null;
+  vastuBenefit?: string[] | null;
   b2bRate?: number | null;
   stockQuantity?: number | null;
   // When the product has size/option variants, the listing passes the
@@ -38,6 +39,7 @@ export function ProductCard({
   subCategory,
   sellingPrice,
   vastuDirection,
+  vastuBenefit,
   b2bRate,
   stockQuantity,
   priceFrom,
@@ -103,7 +105,7 @@ export function ProductCard({
     <>
       <div
         className={cn(
-          "group bg-white rounded-xl border border-heer-sand/80 overflow-hidden hover:border-heer-terra/30 hover:shadow-[0_6px_28px_rgba(192,92,50,0.11)] transition-all duration-300 flex flex-col relative",
+          "group bg-white rounded-2xl border border-heer-sand/90 overflow-hidden hover:border-heer-terra/40 hover:shadow-[0_12px_32px_rgba(36,22,16,0.08)] transition-all duration-300 flex flex-col relative",
           className
         )}
         data-testid={`card-product-${id}`}
@@ -128,14 +130,15 @@ export function ProductCard({
           <Heart className={cn("w-3.5 h-3.5", wished && "fill-white")} />
         </button>
 
-        {/* Image — compact square */}
-        <Link to={`/products/${slug}`} className="block relative overflow-hidden bg-heer-stone/50" style={{ aspectRatio: "1 / 1" }}>
+        {/* Image — consistent editorial portrait frame */}
+        <Link to={`/products/${slug}`} className="block relative overflow-hidden bg-gradient-to-b from-[#F8F3EA] to-[#F1E9DC]" style={{ aspectRatio: "4 / 5" }}>
           {imageUrl ? (
             <img
               src={imageUrl}
               alt={name}
+              loading="lazy"
               className={cn(
-                "w-full h-full object-cover group-hover:scale-104 transition-transform duration-500",
+                "w-full h-full object-contain p-3 group-hover:scale-[1.04] transition-transform duration-500 ease-out",
                 outOfStock && "grayscale opacity-70",
               )}
             />
@@ -194,15 +197,24 @@ export function ProductCard({
           )}
         </Link>
 
-        {/* Info — compact */}
-        <div className="p-3 flex flex-col flex-1 gap-1.5">
-          {/* Vastu direction */}
-          {vastuDirection && vastuDirection.length > 0 && (
-            <div className="flex items-center gap-1">
-              <MapPin className="w-2.5 h-2.5 text-heer-gold shrink-0" />
-              <span className="font-accent text-[10px] text-heer-gold tracking-wide truncate">
-                {vastuDirection.slice(0, 2).join(" · ")}
-              </span>
+        {/* Info — editorial spacing */}
+        <div className="p-3.5 sm:p-4 flex flex-col flex-1 gap-1.5">
+          {/* Vastu direction & primary concern */}
+          {((vastuDirection && vastuDirection.length > 0) || (vastuBenefit && vastuBenefit.length > 0)) && (
+            <div className="flex items-center justify-between gap-2">
+              {vastuDirection && vastuDirection.length > 0 ? (
+                <div className="flex items-center gap-1 min-w-0">
+                  <MapPin className="w-2.5 h-2.5 text-heer-gold shrink-0" />
+                  <span className="font-accent text-[10px] text-heer-gold tracking-wide truncate">
+                    {vastuDirection.slice(0, 2).join(" · ")}
+                  </span>
+                </div>
+              ) : <span />}
+              {vastuBenefit && vastuBenefit.length > 0 && (
+                <span className="font-accent text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-heer-olive-soft text-heer-olive shrink-0">
+                  {vastuBenefit[0]}
+                </span>
+              )}
             </div>
           )}
 

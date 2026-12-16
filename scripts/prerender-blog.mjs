@@ -235,3 +235,54 @@ if (redirectLines.length > 0) {
 console.log(
   `[prerender-blog] prerendered ${posts.length} article(s) and wrote ${redirectLines.length} 301 redirect(s)`,
 );
+
+// 4. Prerender static SEO shells for core public pages (/products, /vastu-guide, /about, /contact)
+const STATIC_SEO_PAGES = [
+  {
+    route: "products",
+    title: `Shop All Vastu Remedies, Crystals, Pyramids & Yantras · ${SITE_NAME}`,
+    description:
+      "Browse authentic Vastu remedies, natural healing crystals, copper pyramids, yantras, and Feng Shui products curated by Prachi Fulfagar.",
+  },
+  {
+    route: "vastu-guide",
+    title: `8-Direction Vastu Placement Guide · ${SITE_NAME}`,
+    description:
+      "Explore each Vastu direction, ruling element, and practical non-demolition remedies for home and workspace harmony.",
+  },
+  {
+    route: "about",
+    title: `About Us — Our Story · ${SITE_NAME}`,
+    description:
+      "Learn about House of Remedies by Prachi Fulfagar — authentic Vastu Shastra remedies and crystals curated with intention.",
+  },
+  {
+    route: "contact",
+    title: `Contact Us — Product Enquiries & Vastu Consultations · ${SITE_NAME}`,
+    description:
+      "Reach House of Remedies by Prachi Fulfagar for product enquiries (+91 77700 01302) or Vastu consultations (+91 82752 67680).",
+  },
+];
+
+for (const page of STATIC_SEO_PAGES) {
+  const canonical = `${SITE}/${page.route}`;
+  const headTags = [
+    `<meta name="description" content="${escapeHtml(page.description)}" />`,
+    `<link rel="canonical" href="${escapeHtml(canonical)}" />`,
+    `<meta property="og:url" content="${escapeHtml(canonical)}" />`,
+    `<meta property="og:title" content="${escapeHtml(page.title)}" />`,
+    `<meta property="og:description" content="${escapeHtml(page.description)}" />`,
+    `<meta name="twitter:title" content="${escapeHtml(page.title)}" />`,
+    `<meta name="twitter:description" content="${escapeHtml(page.description)}" />`,
+  ].join("\n    ");
+  const rootHtml = `<main style="max-width:960px;margin:0 auto;padding:32px 16px;"><h1>${escapeHtml(
+    page.title,
+  )}</h1><p>${escapeHtml(page.description)}</p></main>`;
+  const dir = resolve(DIST_DIR, page.route);
+  await mkdir(dir, { recursive: true });
+  await writeFile(
+    resolve(dir, "index.html"),
+    injectHeadAndRoot(templateHtml, { title: page.title, headTags, rootHtml }),
+    "utf8",
+  );
+}

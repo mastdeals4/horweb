@@ -697,7 +697,7 @@ export default function ProductsPage() {
                     <Button variant="outline" onClick={clearFilters}>Clear Filters</Button>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4" data-testid="grid-products">
+                  <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5" data-testid="grid-products">
                     {visibleProducts.map((p) => {
                       const pf = variantPriceFrom(p);
                       return (
@@ -712,6 +712,7 @@ export default function ProductsPage() {
                           subCategory={p.sub_category}
                           sellingPrice={p.selling_price}
                           vastuDirection={p.product_web_meta?.vastu_direction}
+                          vastuBenefit={p.product_web_meta?.vastu_benefit}
                           b2bRate={b2bRates[p.id] ?? null}
                           stockQuantity={effectiveStock(p)}
                           priceFrom={pf}
