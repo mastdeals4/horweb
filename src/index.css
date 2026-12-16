@@ -7,22 +7,24 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  /* HEER Eucalyptus & Porcelain Palette */
-  --color-heer-terra: #354B40;        /* Deep Eucalyptus — primary actions & headings */
-  --color-heer-terra-light: #4A6658;
-  --color-heer-terra-dark: #283A31;
-  --color-heer-cream: #F6F7F2;        /* Porcelain background */
-  --color-heer-cream-alt: #E7EDE6;    /* Pale Eucalyptus surface */
-  --color-heer-gold: #B9785D;         /* Muted Copper accent (5%) */
-  --color-heer-gold-light: #CFA08B;
-  --color-heer-olive: #354B40;
-  --color-heer-olive-soft: #E7EDE6;
-  --color-heer-sage: #AAB9AA;
-  --color-heer-text: #303A35;         /* Soft Charcoal body & headings */
-  --color-heer-stone: #E7EDE6;        /* Pale Eucalyptus secondary surface */
-  --color-heer-sand: #E0E5DD;         /* Soft border */
+  /* HEER Luxury Editorial Palette — Porcelain, Champagne, Dusty Rose, Aubergine & Antique Gold */
+  --color-heer-terra: #51283F;        /* Deep Aubergine — primary headings, nav emphasis & CTAs */
+  --color-heer-terra-light: #6B3955;
+  --color-heer-terra-dark: #3B1C2D;
+  --color-heer-cream: #F7F2EA;        /* Porcelain / warm ivory main background */
+  --color-heer-cream-alt: #EFE5D8;    /* Soft Champagne-ivory secondary surface */
+  --color-heer-champagne: #E8CBB5;    /* Champagne beige cards & highlights */
+  --color-heer-rose: #C98F91;         /* Dusty rose decorative accents */
+  --color-heer-gold: #B58A50;         /* Antique gold borders, icons & detailing */
+  --color-heer-gold-light: #D4B284;
+  --color-heer-olive: #51283F;
+  --color-heer-olive-soft: #F0E3DA;
+  --color-heer-sage: #C98F91;
+  --color-heer-text: #361C2B;         /* Rich aubergine-charcoal body & heading text */
+  --color-heer-stone: #EFE4D6;        /* Warm champagne-stone surface */
+  --color-heer-sand: #E3D2C0;         /* Antique-tinted soft border */
   --color-heer-green: #10B981;
-  --color-heer-muted: #525F58;        /* High-contrast muted charcoal */
+  --color-heer-muted: #6E5461;        /* Readable warm muted plum-grey */
   --color-heer-white: #FFFFFF;
 
   /* Keep old names as aliases so existing class refs still work */
@@ -90,37 +92,37 @@
   --elevate-1: rgba(0,0,0, .03);
   --elevate-2: rgba(0,0,0, .08);
 
-  /* Page background: porcelain */
-  --background: 72 25% 96%;           /* #F6F7F2 */
-  --foreground: 150 9% 21%;           /* #303A35 */
+  /* Page background: porcelain / warm ivory */
+  --background: 37 44% 95%;           /* #F7F2EA */
+  --foreground: 325 32% 16%;          /* #361C2B */
 
-  --border: 98 14% 88%;               /* #E0E5DD */
+  --border: 31 37% 82%;               /* #E3D2C0 */
 
   --card: 0 0% 100%;                  /* #FFFFFF */
-  --card-foreground: 150 9% 21%;
-  --card-border: 98 14% 88%;
+  --card-foreground: 325 32% 16%;
+  --card-border: 31 37% 84%;
 
-  --sidebar: 110 18% 92%;             /* #E7EDE6 */
-  --sidebar-foreground: 150 9% 21%;
-  --sidebar-border: 98 14% 88%;
-  --sidebar-primary: 150 17% 25%;     /* #354B40 Deep Eucalyptus */
+  --sidebar: 28 45% 91%;
+  --sidebar-foreground: 325 32% 16%;
+  --sidebar-border: 31 37% 82%;
+  --sidebar-primary: 326 34% 24%;     /* #51283F Deep Aubergine */
   --sidebar-primary-foreground: 0 0% 100%;
-  --sidebar-accent: 110 18% 92%;
-  --sidebar-accent-foreground: 150 17% 25%;
-  --sidebar-ring: 150 17% 25%;
+  --sidebar-accent: 26 52% 81%;       /* #E8CBB5 Champagne */
+  --sidebar-accent-foreground: 326 34% 24%;
+  --sidebar-ring: 326 34% 24%;
 
   --popover: 0 0% 100%;
-  --popover-foreground: 150 9% 21%;
-  --popover-border: 98 14% 88%;
+  --popover-foreground: 325 32% 16%;
+  --popover-border: 31 37% 82%;
 
-  --primary: 150 17% 25%;             /* #354B40 Deep Eucalyptus */
+  --primary: 326 34% 24%;             /* #51283F Deep Aubergine */
   --primary-foreground: 0 0% 100%;
 
-  --secondary: 110 18% 92%;           /* #E7EDE6 Pale Eucalyptus */
-  --secondary-foreground: 150 17% 25%;
+  --secondary: 26 52% 81%;            /* #E8CBB5 Champagne */
+  --secondary-foreground: 326 34% 24%;
 
-  --muted: 110 14% 94%;
-  --muted-foreground: 147 8% 35%;     /* #525F58 */
+  --muted: 32 35% 93%;
+  --muted-foreground: 329 14% 38%;    /* #6E5461 */
 
   --accent: 28 40% 55%;               /* gold #B8835A */
   --accent-foreground: 0 0% 100%;

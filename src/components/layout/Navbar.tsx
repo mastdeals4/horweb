@@ -1,12 +1,13 @@
 import { useState, useRef, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Menu, X, User, ShoppingBag, ChevronDown, ShoppingCart, Heart, Youtube, Facebook, Instagram } from "lucide-react";
+import { Menu, X, User, ShoppingBag, ChevronDown, ShoppingCart, Heart, Youtube, Facebook, Instagram, Search } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useShoppingMode } from "@/context/ShoppingModeContext";
 import { useWebsiteSettings, isValidExternalUrl } from "@/context/WebsiteSettingsContext";
 import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
 import { useTaxonomy } from "@/lib/use-taxonomy";
+import { HeerLotusLogo } from "@/components/shared/HeerIcons";
 import { cn } from "@/lib/utils";
 
 /**
@@ -43,16 +44,16 @@ function ProductsMegaMenu() {
       <button
         onClick={() => setOpen(!open)}
         className={cn(
-          "flex items-center gap-1 px-4 py-2 rounded-lg font-accent text-sm tracking-wide transition-colors",
+          "flex items-center gap-1 px-3.5 py-2 rounded-lg font-accent text-sm tracking-wide transition-colors",
           isActive
-            ? "text-heer-terra bg-heer-terra/8 font-semibold"
-            : "text-heer-text/80 hover:text-heer-terra hover:bg-heer-terra/5 font-medium"
+            ? "text-heer-terra font-semibold underline underline-offset-8 decoration-2 decoration-heer-gold"
+            : "text-heer-text/85 hover:text-heer-terra font-medium"
         )}
         data-testid="button-products-dropdown"
         aria-haspopup="true"
         aria-expanded={open}
       >
-        Products <ChevronDown className={cn("w-3.5 h-3.5 transition-transform", open && "rotate-180")} />
+        Remedies <ChevronDown className={cn("w-3.5 h-3.5 transition-transform", open && "rotate-180")} />
       </button>
       {open && (
         <div
@@ -168,28 +169,25 @@ export function Navbar() {
         </div>
       </div>
 
-      <header className="sticky top-0 z-40 bg-heer-cream/97 backdrop-blur-md border-b border-heer-sand">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-[60px]">
-
-            {/* Logo */}
-            <Link to="/" className="flex items-center gap-2.5 shrink-0" data-testid="link-logo">
-              <div className="w-8 h-8 bg-heer-terra rounded-full flex items-center justify-center shadow-sm">
-                <span className="text-white font-heading font-semibold text-sm">H</span>
-              </div>
-              <div className="hidden sm:block">
-                <p className="font-heading font-semibold text-heer-text text-[14px] leading-tight tracking-tight">House of Remedies</p>
-                <p className="font-accent text-heer-gold text-[9px] uppercase tracking-[0.2em] leading-tight">by Prachi Fulfagar</p>
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-heer-sand">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between h-[64px] sm:h-[68px] gap-2">
+            {/* Logo — Lotus brand mark */}
+            <Link to="/" className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 shrink" data-testid="link-logo">
+              <HeerLotusLogo className="w-8 h-6 sm:w-10 sm:h-8 shrink-0" />
+              <div className="min-w-0">
+                <p className="font-heading font-semibold text-heer-terra text-[15px] sm:text-[17px] leading-none tracking-tight truncate">House of Remedies</p>
+                <p className="font-accent text-heer-gold text-[7.5px] sm:text-[8.5px] uppercase tracking-[0.18em] sm:tracking-[0.22em] leading-tight mt-0.5 truncate">by Prachi Fulfagar</p>
               </div>
             </Link>
 
-            {/* Desktop nav — Combos removed (now surfaced on each PDP that has them). */}
-            <nav className="hidden md:flex items-center gap-0.5">
+            {/* Desktop nav */}
+            <nav className="hidden lg:flex items-center gap-0.5">
               <Link
                 to="/"
                 className={cn(
-                  "px-4 py-2 rounded-lg font-accent text-sm tracking-wide transition-colors",
-                  isActive("/") ? "text-heer-terra bg-heer-terra/8 font-semibold" : "text-heer-text/80 hover:text-heer-terra hover:bg-heer-terra/5 font-medium"
+                  "px-3.5 py-2 rounded-lg font-accent text-sm tracking-wide transition-colors",
+                  isActive("/") ? "text-heer-terra font-semibold underline underline-offset-8 decoration-2 decoration-heer-gold" : "text-heer-text/85 hover:text-heer-terra font-medium"
                 )}
                 data-testid="link-nav-home"
               >
@@ -199,8 +197,8 @@ export function Navbar() {
               <Link
                 to="/vastu-guide"
                 className={cn(
-                  "px-4 py-2 rounded-lg font-accent text-sm tracking-wide transition-colors",
-                  isActive("/vastu-guide") ? "text-heer-terra bg-heer-terra/8 font-semibold" : "text-heer-text/80 hover:text-heer-terra hover:bg-heer-terra/5 font-medium"
+                  "px-3.5 py-2 rounded-lg font-accent text-sm tracking-wide transition-colors",
+                  isActive("/vastu-guide") ? "text-heer-terra font-semibold underline underline-offset-8 decoration-2 decoration-heer-gold" : "text-heer-text/85 hover:text-heer-terra font-medium"
                 )}
                 data-testid="link-nav-vastu-guide"
               >
@@ -209,18 +207,28 @@ export function Navbar() {
               <Link
                 to="/blog"
                 className={cn(
-                  "px-4 py-2 rounded-lg font-accent text-sm tracking-wide transition-colors",
-                  isActive("/blog") ? "text-heer-terra bg-heer-terra/8 font-semibold" : "text-heer-text/80 hover:text-heer-terra hover:bg-heer-terra/5 font-medium"
+                  "px-3.5 py-2 rounded-lg font-accent text-sm tracking-wide transition-colors",
+                  isActive("/blog") ? "text-heer-terra font-semibold underline underline-offset-8 decoration-2 decoration-heer-gold" : "text-heer-text/85 hover:text-heer-terra font-medium"
                 )}
                 data-testid="link-nav-blog"
               >
                 Blog
               </Link>
               <Link
+                to="/about"
+                className={cn(
+                  "px-3.5 py-2 rounded-lg font-accent text-sm tracking-wide transition-colors",
+                  isActive("/about") ? "text-heer-terra font-semibold underline underline-offset-8 decoration-2 decoration-heer-gold" : "text-heer-text/85 hover:text-heer-terra font-medium"
+                )}
+                data-testid="link-nav-about"
+              >
+                About
+              </Link>
+              <Link
                 to="/contact"
                 className={cn(
-                  "px-4 py-2 rounded-lg font-accent text-sm tracking-wide transition-colors",
-                  isActive("/contact") ? "text-heer-terra bg-heer-terra/8 font-semibold" : "text-heer-text/80 hover:text-heer-terra hover:bg-heer-terra/5 font-medium"
+                  "px-3.5 py-2 rounded-lg font-accent text-sm tracking-wide transition-colors",
+                  isActive("/contact") ? "text-heer-terra font-semibold underline underline-offset-8 decoration-2 decoration-heer-gold" : "text-heer-text/85 hover:text-heer-terra font-medium"
                 )}
                 data-testid="link-nav-contact"
               >
@@ -229,7 +237,7 @@ export function Navbar() {
             </nav>
 
             {/* Right */}
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
               <div className="hidden lg:flex items-center gap-1 mr-1" data-testid="navbar-social-links">
                 {settings.youtube_enabled && isValidExternalUrl(settings.youtube_url) && (
                   <a
@@ -274,6 +282,14 @@ export function Navbar() {
                 </span>
               )}
 
+              <Link
+                to="/products"
+                className="hidden sm:flex items-center justify-center w-9 h-9 rounded-lg text-heer-text/80 hover:text-heer-terra hover:bg-heer-cream transition-colors"
+                aria-label="Search remedies"
+                data-testid="link-nav-search"
+              >
+                <Search className="w-4 h-4" />
+              </Link>
               <Link
                 to="/wishlist"
                 className="relative flex items-center justify-center w-9 h-9 rounded-lg text-heer-text/80 hover:text-heer-terra hover:bg-heer-terra/5 transition-colors"
@@ -324,7 +340,7 @@ export function Navbar() {
               ) : (
                 <Link
                   to="/login"
-                  className="flex items-center gap-1.5 bg-heer-terra text-white px-3.5 py-1.5 rounded-lg font-accent text-xs font-medium hover:bg-heer-terra-dark transition-colors shadow-sm"
+                  className="flex items-center gap-1 sm:gap-1.5 bg-heer-terra text-white px-2.5 sm:px-3.5 py-1.5 rounded-lg font-accent text-xs font-medium hover:bg-heer-terra-dark transition-colors shadow-sm"
                   data-testid="link-login"
                 >
                   <User className="w-3 h-3" /> Login
@@ -333,7 +349,7 @@ export function Navbar() {
 
               <button
                 onClick={() => setMobileOpen(!mobileOpen)}
-                className="md:hidden p-1.5 rounded-lg hover:bg-heer-terra/5 transition-colors text-heer-text"
+                className="lg:hidden p-1.5 rounded-lg hover:bg-heer-terra/5 transition-colors text-heer-text"
                 data-testid="button-mobile-menu"
                 aria-label="Toggle menu"
               >

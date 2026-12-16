@@ -1,10 +1,15 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Compass, Sparkles } from "lucide-react";
+import { supabase } from "@/lib/supabase";
 import { useWebsiteSettings, formatWaHref } from "@/context/WebsiteSettingsContext";
 import { Layout } from "@/components/layout/Layout";
+import { HeerVastuCompass } from "@/components/shared/HeerIcons";
+import { Seo } from "@/components/shared/Seo";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { HOR_CANONICAL_ORIGIN } from "@/lib/blog";
 
 const DIRECTIONS = [
   {
@@ -158,34 +163,248 @@ const FAQS = [
 
 export default function VastuGuidePage() {
   const { settings } = useWebsiteSettings();
+  const [selectedDir, setSelectedDir] = useState(DIRECTIONS[1]); // Default North-East
+  const [dirProducts, setDirProducts] = useState<
+    { id: string; name: string; image_url: string | null; slug: string }[]
+  >([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    supabase
+      .from("products")
+      .select("id, name, image_url, product_images(url, is_primary), product_web_meta(slug, vastu_direction)")
+      .eq("is_active", true)
+      .eq("show_on_website", true)
+      .limit(24)
+      .then(({ data }) => {
+        if (cancelled || !data) return;
+        const rows = (data as unknown as Array<{
+          id: string;
+          name: string;
+          image_url: string | null;
+          product_images: { url: string; is_primary: boolean }[] | null;
+          product_web_meta: { slug: string; vastu_direction: string[] | null } | null;
+        }>)
+          .filter((p) => p.product_web_meta?.vastu_direction?.includes(selectedDir.name))
+          .slice(0, 4)
+          .map((p) => ({
+            id: p.id,
+            name: p.name,
+            image_url: p.product_images?.find((i) => i.is_primary)?.url ?? p.product_images?.[0]?.url ?? p.image_url,
+            slug: p.product_web_meta?.slug ?? p.id,
+          }));
+        setDirProducts(rows);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedDir.name]);
+
+  const leftDirs = ["North-West", "West", "South-West"].map((n) => DIRECTIONS.find((d) => d.name === n)!);
+  const rightDirs = ["North-East", "East", "South-East"].map((n) => DIRECTIONS.find((d) => d.name === n)!);
+  const northDir = DIRECTIONS.find((d) => d.name === "North")!;
+  const southDir = DIRECTIONS.find((d) => d.name === "South")!;
+
   return (
     <Layout>
-      {/* Hero */}
-      <section className="bg-gradient-to-br from-heer-cream via-heer-lavender/20 to-heer-cream py-14">
+      <Seo
+        title="The Vastu Guide — 8 Sacred Directions & Remedies"
+        description="A practical guide to the 8 directions, elements, and Vastu remedies for a balanced and harmonious home."
+        canonical={`${HOR_CANONICAL_ORIGIN}/vastu-guide`}
+      />
+
+      {/* Editorial Header */}
+      <section className="bg-heer-cream border-b border-heer-sand py-10 sm:py-12">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <p className="font-accent text-heer-gold text-xs uppercase tracking-widest mb-3">Ancient Wisdom, Modern Homes</p>
-          <h1 className="font-heading text-4xl md:text-5xl text-heer-text mb-4">The HEER Vastu Guide</h1>
-          <p className="font-body text-heer-muted text-lg max-w-2xl mx-auto">
-            Understand each direction's energy, its governing element, and the best remedies to restore balance in your home.
+          <p className="font-accent text-heer-gold text-[10px] uppercase tracking-[0.22em] font-semibold mb-2">
+            Ancient Wisdom · Modern Homes
+          </p>
+          <h1 className="font-heading text-4xl md:text-5xl font-semibold text-heer-terra mb-3">
+            The Vastu Guide
+          </h1>
+          <p className="font-body text-heer-muted text-base sm:text-lg max-w-2xl mx-auto">
+            A practical guide to the 8 directions, elements, and remedies for a balanced and harmonious home.
           </p>
         </div>
       </section>
 
-      {/* Directions */}
-      <section className="py-14 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <h2 className="font-heading text-2xl md:text-3xl text-heer-text mb-8">The 8 Vastu Directions</h2>
-        <Accordion type="single" collapsible className="space-y-3" data-testid="accordion-directions">
+      {/* Interactive 8-Direction Compass Layout (matching reference) */}
+      <section className="py-12 bg-heer-cream">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid lg:grid-cols-12 gap-6 items-center">
+            {/* Left column: NW, W, SW */}
+            <div className="lg:col-span-3 space-y-3 order-2 lg:order-1">
+              {leftDirs.map((d) => (
+                <button
+                  key={d.name}
+                  type="button"
+                  onClick={() => setSelectedDir(d)}
+                  className={`w-full text-left p-4 rounded-xl border transition-all ${
+                    selectedDir.name === d.name
+                      ? "bg-white border-heer-terra shadow-sm ring-1 ring-heer-terra/20"
+                      : "bg-white/80 border-heer-sand hover:border-heer-gold"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-heading text-base font-semibold text-heer-terra">{d.name}</p>
+                    <span className="font-accent text-[10px] uppercase tracking-wider text-heer-gold">{d.element}</span>
+                  </div>
+                  <p className="font-body text-xs text-heer-muted mt-1">{d.governs}</p>
+                </button>
+              ))}
+            </div>
+
+            {/* Center: North + Compass + South */}
+            <div className="lg:col-span-6 flex flex-col items-center gap-4 order-1 lg:order-2">
+              <button
+                type="button"
+                onClick={() => setSelectedDir(northDir)}
+                className={`w-full max-w-xs text-center p-3.5 rounded-xl border transition-all ${
+                  selectedDir.name === northDir.name
+                    ? "bg-white border-heer-terra shadow-sm ring-1 ring-heer-terra/20"
+                    : "bg-white/80 border-heer-sand hover:border-heer-gold"
+                }`}
+              >
+                <p className="font-heading text-base font-semibold text-heer-terra">{northDir.name} · {northDir.element}</p>
+                <p className="font-body text-xs text-heer-muted mt-0.5">{northDir.governs}</p>
+              </button>
+
+              <div className="w-56 h-56 sm:w-64 sm:h-64">
+                <HeerVastuCompass />
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setSelectedDir(southDir)}
+                className={`w-full max-w-xs text-center p-3.5 rounded-xl border transition-all ${
+                  selectedDir.name === southDir.name
+                    ? "bg-white border-heer-terra shadow-sm ring-1 ring-heer-terra/20"
+                    : "bg-white/80 border-heer-sand hover:border-heer-gold"
+                }`}
+              >
+                <p className="font-heading text-base font-semibold text-heer-terra">{southDir.name} · {southDir.element}</p>
+                <p className="font-body text-xs text-heer-muted mt-0.5">{southDir.governs}</p>
+              </button>
+            </div>
+
+            {/* Right column: NE, E, SE */}
+            <div className="lg:col-span-3 space-y-3 order-3">
+              {rightDirs.map((d) => (
+                <button
+                  key={d.name}
+                  type="button"
+                  onClick={() => setSelectedDir(d)}
+                  className={`w-full text-left p-4 rounded-xl border transition-all ${
+                    selectedDir.name === d.name
+                      ? "bg-white border-heer-terra shadow-sm ring-1 ring-heer-terra/20"
+                      : "bg-white/80 border-heer-sand hover:border-heer-gold"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-heading text-base font-semibold text-heer-terra">{d.name}</p>
+                    <span className="font-accent text-[10px] uppercase tracking-wider text-heer-gold">{d.element}</span>
+                  </div>
+                  <p className="font-body text-xs text-heer-muted mt-1">{d.governs}</p>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Selected Direction Interactive Panel */}
+          <div className="mt-10 bg-white border border-heer-sand rounded-2xl p-6 sm:p-8 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-heer-sand">
+              <div>
+                <div className="flex items-center gap-2 mb-1">
+                  <Compass className="w-4 h-4 text-heer-gold" />
+                  <span className="font-accent text-[10px] uppercase tracking-widest text-heer-gold font-semibold">
+                    Element: {selectedDir.element}
+                  </span>
+                </div>
+                <h2 className="font-heading text-2xl sm:text-3xl font-semibold text-heer-terra">
+                  {selectedDir.name} — {selectedDir.governs}
+                </h2>
+              </div>
+              <Button asChild className="bg-heer-terra hover:bg-heer-terra-dark text-white font-accent text-xs gap-2" data-testid={`button-shop-direction-${selectedDir.name}`}>
+                <Link to={`/products?direction=${encodeURIComponent(selectedDir.name)}`}>
+                  Shop {selectedDir.name} Remedies <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </Button>
+            </div>
+
+            <div className="grid md:grid-cols-2 gap-8 pt-6">
+              <div>
+                <h3 className="font-accent text-xs uppercase tracking-wider text-heer-text font-semibold mb-3">
+                  Recommended Remedies
+                </h3>
+                <ul className="space-y-2">
+                  {selectedDir.remedies.map((r) => (
+                    <li key={r} className="flex items-center gap-2.5 font-body text-sm text-heer-muted">
+                      <span className="w-1.5 h-1.5 rounded-full bg-heer-gold shrink-0" />
+                      {r}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div>
+                <h3 className="font-accent text-xs uppercase tracking-wider text-heer-text font-semibold mb-3">
+                  Placement Tips
+                </h3>
+                <ul className="space-y-2">
+                  {selectedDir.tips.map((t, i) => (
+                    <li key={i} className="flex items-start gap-2.5 font-body text-sm text-heer-muted">
+                      <Sparkles className="w-3.5 h-3.5 text-heer-gold mt-0.5 shrink-0" />
+                      {t}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+
+            {dirProducts.length > 0 && (
+              <div className="mt-8 pt-6 border-t border-heer-sand">
+                <p className="font-accent text-[10px] uppercase tracking-widest text-heer-gold font-semibold mb-3">
+                  Matching {selectedDir.name} Remedies in Our Collection
+                </p>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  {dirProducts.map((p) => (
+                    <Link
+                      key={p.id}
+                      to={`/products/${p.slug}`}
+                      className="group bg-heer-cream border border-heer-sand rounded-xl p-2.5 hover:border-heer-gold transition-all"
+                    >
+                      <div className="aspect-square bg-white rounded-lg overflow-hidden mb-2">
+                        {p.image_url && (
+                          <img src={p.image_url} alt={p.name} loading="lazy" className="w-full h-full object-contain p-2 group-hover:scale-105 transition-transform" />
+                        )}
+                      </div>
+                      <p className="font-heading text-xs font-semibold text-heer-text group-hover:text-heer-terra line-clamp-1">
+                        {p.name}
+                      </p>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* Full Reference Accordion */}
+      <section className="py-12 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <h2 className="font-heading text-2xl md:text-3xl text-heer-terra font-semibold mb-6">
+          Complete 8-Direction Reference
+        </h2>
+        <Accordion type="single" collapsible className="space-y-2.5" data-testid="accordion-directions">
           {DIRECTIONS.map((dir) => (
-            <div key={dir.name} className={`border rounded-2xl overflow-hidden ${dir.color}`} data-testid={`accordion-direction-${dir.name.toLowerCase().replace("-", "")}`}>
+            <div key={dir.name} className="border border-heer-sand rounded-xl overflow-hidden bg-white" data-testid={`accordion-direction-${dir.name.toLowerCase().replace("-", "")}`}>
               <AccordionItem value={dir.name} className="border-0">
                 <AccordionTrigger className="px-6 py-4 hover:no-underline">
                   <div className="flex items-center gap-3">
-                    <span className="text-2xl">{dir.icon}</span>
                     <div className="text-left">
                       <p className="font-heading text-heer-text font-semibold text-base">{dir.name}</p>
                       <p className="font-body text-heer-muted text-sm">{dir.governs}</p>
                     </div>
-                    <Badge variant="outline" className="ml-3 hidden sm:inline-flex">{dir.element}</Badge>
+                    <Badge variant="outline" className="ml-3 hidden sm:inline-flex border-heer-gold/50 text-heer-gold">{dir.element}</Badge>
                   </div>
                 </AccordionTrigger>
                 <AccordionContent className="px-6">
@@ -195,7 +414,7 @@ export default function VastuGuidePage() {
                       <ul className="space-y-1.5">
                         {dir.remedies.map((r) => (
                           <li key={r} className="flex items-center gap-2 font-body text-sm text-heer-muted">
-                            <span className="w-1.5 h-1.5 bg-heer-violet rounded-full shrink-0" />
+                            <span className="w-1.5 h-1.5 bg-heer-terra rounded-full shrink-0" />
                             {r}
                           </li>
                         ))}
@@ -214,7 +433,7 @@ export default function VastuGuidePage() {
                     </div>
                   </div>
                   <div className="pt-4 pb-2">
-                    <Button asChild variant="outline" size="sm" className="gap-2" data-testid={`button-shop-direction-${dir.name}`}>
+                    <Button asChild variant="outline" size="sm" className="gap-2 border-heer-terra/30 text-heer-terra">
                       <Link to={`/products?direction=${dir.name}`}>
                         Shop {dir.name} Remedies <ArrowRight className="w-3 h-3" />
                       </Link>
@@ -228,15 +447,15 @@ export default function VastuGuidePage() {
       </section>
 
       {/* FAQ */}
-      <section className="py-14 bg-white">
+      <section className="py-14 bg-white border-t border-heer-sand">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-10">
             <p className="font-accent text-heer-gold text-xs uppercase tracking-widest mb-2">Got Questions?</p>
-            <h2 className="font-heading text-3xl text-heer-text">Frequently Asked Questions</h2>
+            <h2 className="font-heading text-3xl text-heer-terra font-semibold">Frequently Asked Questions</h2>
           </div>
           <Accordion type="single" collapsible className="space-y-2" data-testid="accordion-faq">
             {FAQS.map((faq, i) => (
-              <div key={i} className="border border-heer-lavender-dark rounded-xl overflow-hidden bg-heer-cream/50" data-testid={`accordion-faq-${i + 1}`}>
+              <div key={i} className="border border-heer-sand rounded-xl overflow-hidden bg-heer-cream/50" data-testid={`accordion-faq-${i + 1}`}>
                 <AccordionItem value={`faq-${i}`} className="border-0">
                   <AccordionTrigger className="px-5 py-3 text-left font-heading text-heer-text text-base font-semibold hover:no-underline">
                     {faq.q}

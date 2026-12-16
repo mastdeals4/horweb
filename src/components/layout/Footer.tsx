@@ -6,6 +6,7 @@ import {
   isValidExternalUrl,
   useWebsiteSettings,
 } from "@/context/WebsiteSettingsContext";
+import { HeerLotusLogo } from "@/components/shared/HeerIcons";
 
 export function Footer() {
   const { settings } = useWebsiteSettings();
@@ -24,13 +25,13 @@ export function Footer() {
 
           {/* Brand */}
           <div className="sm:col-span-2 lg:col-span-1">
-            <div className="flex items-center gap-2 mb-4">
-              <div className="w-8 h-8 bg-heer-terra rounded-full flex items-center justify-center shrink-0">
-                <span className="text-white font-heading font-bold text-sm">H</span>
+            <div className="flex items-center gap-2.5 mb-4">
+              <div className="w-10 h-10 bg-heer-cream rounded-full flex items-center justify-center shrink-0 border border-heer-gold/40">
+                <HeerLotusLogo className="w-7 h-5" />
               </div>
               <div>
-                <p className="font-heading font-semibold text-base leading-tight">House of Remedies</p>
-                <p className="font-accent text-heer-gold text-[10px] uppercase tracking-widest">by Prachi Fulfagar</p>
+                <p className="font-heading font-semibold text-base leading-tight text-white">House of Remedies</p>
+                <p className="font-accent text-heer-gold-light text-[10px] uppercase tracking-widest">by Prachi Fulfagar</p>
               </div>
             </div>
             <p className="font-body text-gray-400 text-sm leading-relaxed mb-4">

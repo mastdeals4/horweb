@@ -138,15 +138,15 @@ export function ProductCard({
           <Heart className={cn("w-3.5 h-3.5", wished && "fill-white")} />
         </button>
 
-        {/* Compact Square Image Stage (~175px on desktop) */}
-        <Link to={`/products/${slug}`} className="block relative overflow-hidden bg-white border-b border-heer-sand aspect-square max-h-[188px] w-full">
+        {/* Square Image Stage on warm porcelain-champagne pedestal */}
+        <Link to={`/products/${slug}`} className="block relative overflow-hidden bg-heer-cream/65 border-b border-heer-sand aspect-square w-full">
           {imageUrl ? (
             <img
               src={imageUrl}
               alt={name}
               loading="lazy"
               className={cn(
-                "w-full h-full object-contain p-2.5 group-hover:scale-[1.03] transition-transform duration-300 ease-out",
+                "w-full h-full object-contain p-3 group-hover:scale-[1.04] transition-transform duration-300 ease-out",
                 outOfStock && "grayscale opacity-70",
               )}
             />

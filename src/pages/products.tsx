@@ -610,42 +610,86 @@ export default function ProductsPage() {
         jsonLd={itemListJsonLd}
       />
 
-      {/* Compact Page Header */}
-      <div className="bg-heer-cream-alt/60 border-b border-heer-sand">
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-          <div>
-            <nav className="flex items-center gap-1.5 mb-1 font-body text-xs text-heer-muted">
-              <Link to="/" className="hover:text-heer-terra transition-colors">Home</Link>
-              <span>/</span>
-              <Link to="/products" className="hover:text-heer-terra transition-colors">Products</Link>
-              {selectedCategories.length === 1 && (
-                <>
-                  <span>/</span>
-                  <span className="text-heer-text font-medium">{selectedCategories[0]}</span>
-                </>
-              )}
-              {selectedSubCategories.length === 1 && (
-                <>
-                  <span>/</span>
-                  <span className="text-heer-text font-medium truncate max-w-[180px]">{selectedSubCategories[0]}</span>
-                </>
-              )}
-            </nav>
-            <h1 className="font-heading text-2xl sm:text-3xl font-semibold text-heer-text">
-              {headingTitle}
-            </h1>
+      {/* Page Header + Category Pill Strip (matching reference) */}
+      <div className="bg-heer-cream border-b border-heer-sand">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+          <nav className="flex items-center gap-1.5 mb-2 font-body text-xs text-heer-muted">
+            <Link to="/" className="hover:text-heer-terra transition-colors">Home</Link>
+            <span>/</span>
+            <Link to="/products" className="hover:text-heer-terra transition-colors">Remedies</Link>
+            {selectedCategories.length === 1 && (
+              <>
+                <span>/</span>
+                <span className="text-heer-text font-medium">{selectedCategories[0]}</span>
+              </>
+            )}
+            {selectedSubCategories.length === 1 && (
+              <>
+                <span>/</span>
+                <span className="text-heer-text font-medium truncate max-w-[180px]">{selectedSubCategories[0]}</span>
+              </>
+            )}
+          </nav>
+          <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2 mb-4">
+            <div>
+              <h1 className="font-heading text-3xl sm:text-4xl font-semibold text-heer-terra">
+                {headingTitle}
+              </h1>
+              <p className="font-body text-sm text-heer-muted mt-1">
+                Explore our curated collection of Vastu remedies, crystals, yantras and healing objects.
+              </p>
+            </div>
+            {!loading && (
+              <p className="font-accent text-xs text-heer-muted shrink-0" data-testid="text-product-count">
+                Showing <strong className="text-heer-text">{visibleProducts.length}</strong>{" "}
+                {visibleProducts.length === 1 ? "remedy" : "remedies"}
+              </p>
+            )}
           </div>
-          {!loading && (
-            <p className="font-accent text-xs text-heer-muted" data-testid="text-product-count">
-              Showing <strong className="text-heer-text">{visibleProducts.length}</strong>{" "}
-              {visibleProducts.length === 1 ? "remedy" : "remedies"}
-            </p>
+          {taxonomy.length > 0 && (
+            <div className="flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
+              <button
+                type="button"
+                onClick={() => {
+                  const next = new URLSearchParams(searchParams);
+                  next.delete("category");
+                  next.delete("sub_category");
+                  setSearchParams(next);
+                }}
+                className={cn(
+                  "px-3.5 py-1.5 rounded-full font-accent text-xs whitespace-nowrap border transition-colors",
+                  selectedCategories.length === 0
+                    ? "bg-heer-terra text-white border-heer-terra font-medium"
+                    : "bg-white text-heer-text border-heer-sand hover:border-heer-gold",
+                )}
+              >
+                All Remedies
+              </button>
+              {taxonomy.map((cat) => {
+                const active = selectedCategories.includes(cat.label);
+                return (
+                  <button
+                    key={cat.slug}
+                    type="button"
+                    onClick={() => updateFilter("category", cat.label, !active)}
+                    className={cn(
+                      "px-3.5 py-1.5 rounded-full font-accent text-xs whitespace-nowrap border transition-colors",
+                      active
+                        ? "bg-heer-terra text-white border-heer-terra font-medium"
+                        : "bg-white text-heer-text border-heer-sand hover:border-heer-gold",
+                    )}
+                  >
+                    {cat.label}
+                  </button>
+                );
+              })}
+            </div>
           )}
         </div>
       </div>
 
-      {/* Compact Top Filter Row + Full-Width 5-Column Grid */}
-      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-5">
+      {/* Filter Bar + 4-Column Standard Desktop Grid */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
         <div className="flex flex-wrap items-center gap-2.5 mb-4" data-testid="compact-filter-bar">
           {/* Search */}
           <div className="relative flex-1 min-w-[200px] sm:max-w-xs">
@@ -835,16 +879,16 @@ export default function ProductsPage() {
           </div>
         )}
 
-        {/* Compact 5-Column Product Grid */}
+        {/* 4-Column Desktop Product Grid */}
         {loading ? (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-3.5">
-            {Array.from({ length: 10 }).map((_, i) => (
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5">
+            {Array.from({ length: 8 }).map((_, i) => (
               <div
                 key={i}
-                className="bg-white rounded-[10px] border border-heer-sand animate-pulse"
+                className="bg-white rounded-xl border border-heer-sand animate-pulse"
                 data-testid={`skeleton-product-${i + 1}`}
               >
-                <div className="aspect-square max-h-[188px] bg-heer-stone/50 rounded-t-[10px]" />
+                <div className="aspect-square bg-heer-stone/50 rounded-t-xl" />
                 <div className="p-3 space-y-2">
                   <div className="h-3 bg-heer-stone rounded w-3/4" />
                   <div className="h-3 bg-heer-stone rounded w-1/2" />
@@ -860,7 +904,7 @@ export default function ProductsPage() {
           </div>
         ) : (
           <div
-            className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-3.5"
+            className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5"
             data-testid="grid-products"
           >
             {visibleProducts.map((p) => {

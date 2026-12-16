@@ -43,20 +43,27 @@ export default function ContactPage() {
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
 
         {/* Header */}
-        <div className="text-center mb-12">
-          <p className="font-accent text-heer-terra text-xs uppercase tracking-widest mb-2">Get in Touch</p>
-          <h1 className="font-heading text-4xl md:text-5xl text-heer-text mb-4">Contact Us</h1>
-          <p className="font-body text-heer-muted text-base max-w-xl mx-auto">
+        <div className="mb-10">
+          <p className="font-accent text-heer-gold text-xs uppercase tracking-widest mb-2">Get in Touch</p>
+          <h1 className="font-heading text-4xl md:text-5xl font-semibold text-heer-terra mb-3">Get in Touch</h1>
+          <p className="font-body text-heer-muted text-base max-w-xl">
             Have a question about a product, need Vastu guidance, or want to place a bulk order? We're here to help.
           </p>
         </div>
 
-        <div className="grid md:grid-cols-2 gap-10 lg:gap-16">
+        <div className="grid md:grid-cols-2 gap-10 lg:gap-14 items-start">
 
-          {/* Contact Info */}
-          <div className="space-y-8">
+          {/* Contact Info + Editorial Sanctuary Photo */}
+          <div className="space-y-6">
+            <div className="rounded-2xl overflow-hidden border border-heer-sand bg-white shadow-sm aspect-[16/10]">
+              <img
+                src="/images/contact-sanctuary.jpg"
+                alt="House of Remedies sanctuary with brass incense bowl and amethyst crystal"
+                className="w-full h-full object-cover"
+              />
+            </div>
             <div>
-              <h2 className="font-heading text-2xl text-heer-text mb-6">Reach Us Directly</h2>
+              <h2 className="font-heading text-2xl font-semibold text-heer-terra mb-5">Reach Us Directly</h2>
               <ul className="space-y-5">
                 <li className="flex items-start gap-4">
                   <div className="w-10 h-10 bg-heer-stone rounded-xl flex items-center justify-center shrink-0">
