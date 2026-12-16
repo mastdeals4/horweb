@@ -2,6 +2,7 @@ import { useState } from "react";
 import { MessageCircle, CheckCircle } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/context/AuthContext";
+import { formatWaHref, useWebsiteSettings } from "@/context/WebsiteSettingsContext";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,6 +18,7 @@ interface InquiryModalProps {
 
 export function InquiryModal({ open, onOpenChange, productId, productName }: InquiryModalProps) {
   const { user, profile } = useAuth();
+  const { settings } = useWebsiteSettings();
   const [name, setName] = useState(profile?.name ?? "");
   const [phone, setPhone] = useState(profile?.phone ?? "");
   const [message, setMessage] = useState("");
@@ -47,9 +49,8 @@ export function InquiryModal({ open, onOpenChange, productId, productName }: Inq
       setSubmitted(true);
 
       const whatsappText = `Hi! I'm interested in${productName ? ` "${productName}"` : " your products"}.\n\nName: ${name}\nPhone: ${phone}${message ? `\nMessage: ${message}` : ""}`;
-      const whatsappMessage = encodeURIComponent(whatsappText);
       setTimeout(() => {
-        window.open(`https://wa.me/918275267680?text=${whatsappMessage}`, "_blank");
+        window.open(formatWaHref(settings.product_whatsapp, whatsappText), "_blank", "noopener,noreferrer");
       }, 800);
     } catch {
       setError("Something went wrong. Please try again.");

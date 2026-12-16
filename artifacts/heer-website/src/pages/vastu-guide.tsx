@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
+import { useWebsiteSettings, formatWaHref } from "@/context/WebsiteSettingsContext";
 import { Layout } from "@/components/layout/Layout";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
@@ -156,6 +157,7 @@ const FAQS = [
 ];
 
 export default function VastuGuidePage() {
+  const { settings } = useWebsiteSettings();
   return (
     <Layout>
       {/* Hero */}
@@ -256,7 +258,7 @@ export default function VastuGuidePage() {
               className="gap-2"
               data-testid="button-consult-whatsapp"
             >
-              <a href="https://wa.me/918275267680?text=Hi!%20I'd%20like%20to%20book%20a%20Vastu%20consultation." target="_blank" rel="noopener noreferrer">
+              <a href={formatWaHref(settings.consultation_whatsapp, "Hi! I'd like to book a Vastu consultation.")} target="_blank" rel="noopener noreferrer">
                 Book via WhatsApp <ArrowRight className="w-4 h-4" />
               </a>
             </Button>

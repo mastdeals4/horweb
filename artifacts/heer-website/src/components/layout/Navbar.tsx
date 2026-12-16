@@ -1,8 +1,9 @@
 import { useState, useRef, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Menu, X, User, ShoppingBag, ChevronDown, ShoppingCart, Heart } from "lucide-react";
+import { Menu, X, User, ShoppingBag, ChevronDown, ShoppingCart, Heart, Youtube, Facebook, Instagram } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useShoppingMode } from "@/context/ShoppingModeContext";
+import { useWebsiteSettings, isValidExternalUrl } from "@/context/WebsiteSettingsContext";
 import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
 import { useTaxonomy } from "@/lib/use-taxonomy";
@@ -140,6 +141,7 @@ export function Navbar() {
   const [mobileExpandedCat, setMobileExpandedCat] = useState<string | null>(null);
   const { user, profile, signOut } = useAuth();
   const { isShoppingMode } = useShoppingMode();
+  const { settings } = useWebsiteSettings();
   const { itemCount, openCart } = useCart();
   const { count: wishlistCount } = useWishlist();
   const location = useLocation();
@@ -177,7 +179,7 @@ export function Navbar() {
               </div>
               <div className="hidden sm:block">
                 <p className="font-heading font-semibold text-heer-text text-[14px] leading-tight tracking-tight">House of Remedies</p>
-                <p className="font-accent text-heer-gold text-[9px] uppercase tracking-[0.2em] leading-tight">by HEER</p>
+                <p className="font-accent text-heer-gold text-[9px] uppercase tracking-[0.2em] leading-tight">by Prachi Fulfagar</p>
               </div>
             </Link>
 
@@ -228,6 +230,44 @@ export function Navbar() {
 
             {/* Right */}
             <div className="flex items-center gap-1.5">
+              <div className="hidden lg:flex items-center gap-1 mr-1" data-testid="navbar-social-links">
+                {settings.youtube_enabled && isValidExternalUrl(settings.youtube_url) && (
+                  <a
+                    href={settings.youtube_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="YouTube"
+                    className="w-8 h-8 rounded-lg flex items-center justify-center text-heer-text/70 hover:text-heer-terra hover:bg-heer-terra/5 transition-colors"
+                    data-testid="nav-social-youtube"
+                  >
+                    <Youtube className="w-4 h-4" />
+                  </a>
+                )}
+                {settings.facebook_enabled && isValidExternalUrl(settings.facebook_url) && (
+                  <a
+                    href={settings.facebook_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="Facebook"
+                    className="w-8 h-8 rounded-lg flex items-center justify-center text-heer-text/70 hover:text-heer-terra hover:bg-heer-terra/5 transition-colors"
+                    data-testid="nav-social-facebook"
+                  >
+                    <Facebook className="w-4 h-4" />
+                  </a>
+                )}
+                {settings.instagram_enabled && isValidExternalUrl(settings.instagram_url) && (
+                  <a
+                    href={settings.instagram_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="Instagram"
+                    className="w-8 h-8 rounded-lg flex items-center justify-center text-heer-text/70 hover:text-heer-terra hover:bg-heer-terra/5 transition-colors"
+                    data-testid="nav-social-instagram"
+                  >
+                    <Instagram className="w-4 h-4" />
+                  </a>
+                )}
+              </div>
               {isShoppingMode && (
                 <span className="hidden lg:inline-flex items-center gap-1 bg-heer-gold/12 text-heer-gold border border-heer-gold/25 rounded-full px-2.5 py-1 text-[10px] font-accent font-medium tracking-wide">
                   <ShoppingBag className="w-3 h-3" /> Shop
@@ -364,7 +404,29 @@ export function Navbar() {
             <Link to="/wishlist" onClick={() => setMobileOpen(false)} className="block px-3 py-2.5 font-accent text-sm font-medium text-heer-text/80 hover:text-heer-terra rounded-lg hover:bg-heer-terra/5 transition-colors">My Wishlist</Link>
             <Link to="/vastu-guide" onClick={() => setMobileOpen(false)} className="block px-3 py-2.5 font-accent text-sm font-medium text-heer-text/80 hover:text-heer-terra rounded-lg hover:bg-heer-terra/5 transition-colors">Vastu Guide</Link>
             <Link to="/blog" onClick={() => setMobileOpen(false)} className="block px-3 py-2.5 font-accent text-sm font-medium text-heer-text/80 hover:text-heer-terra rounded-lg hover:bg-heer-terra/5 transition-colors" data-testid="mobile-link-blog">Blog</Link>
+            <Link to="/about" onClick={() => setMobileOpen(false)} className="block px-3 py-2.5 font-accent text-sm font-medium text-heer-text/80 hover:text-heer-terra rounded-lg hover:bg-heer-terra/5 transition-colors">About</Link>
             <Link to="/contact" onClick={() => setMobileOpen(false)} className="block px-3 py-2.5 font-accent text-sm font-medium text-heer-text/80 hover:text-heer-terra rounded-lg hover:bg-heer-terra/5 transition-colors">Contact</Link>
+            {((settings.youtube_enabled && isValidExternalUrl(settings.youtube_url)) ||
+              (settings.facebook_enabled && isValidExternalUrl(settings.facebook_url)) ||
+              (settings.instagram_enabled && isValidExternalUrl(settings.instagram_url))) && (
+              <div className="flex items-center gap-2 px-3 pt-2 pb-1 border-t border-heer-sand/60 mt-1" data-testid="mobile-social-links">
+                {settings.youtube_enabled && isValidExternalUrl(settings.youtube_url) && (
+                  <a href={settings.youtube_url} target="_blank" rel="noopener noreferrer" aria-label="YouTube" className="w-8 h-8 rounded-full bg-white border border-heer-sand flex items-center justify-center text-heer-text hover:text-heer-terra">
+                    <Youtube className="w-4 h-4" />
+                  </a>
+                )}
+                {settings.facebook_enabled && isValidExternalUrl(settings.facebook_url) && (
+                  <a href={settings.facebook_url} target="_blank" rel="noopener noreferrer" aria-label="Facebook" className="w-8 h-8 rounded-full bg-white border border-heer-sand flex items-center justify-center text-heer-text hover:text-heer-terra">
+                    <Facebook className="w-4 h-4" />
+                  </a>
+                )}
+                {settings.instagram_enabled && isValidExternalUrl(settings.instagram_url) && (
+                  <a href={settings.instagram_url} target="_blank" rel="noopener noreferrer" aria-label="Instagram" className="w-8 h-8 rounded-full bg-white border border-heer-sand flex items-center justify-center text-heer-text hover:text-heer-terra">
+                    <Instagram className="w-4 h-4" />
+                  </a>
+                )}
+              </div>
+            )}
           </div>
         )}
       </header>

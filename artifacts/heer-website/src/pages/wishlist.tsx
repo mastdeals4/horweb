@@ -71,9 +71,17 @@ export default function WishlistPage() {
                         {it.name}
                       </h3>
                     </Link>
-                    {it.sellingPrice != null && it.sellingPrice > 0 && (
-                      <p className="font-heading text-heer-terra text-base font-semibold">
-                        ₹{it.sellingPrice.toLocaleString("en-IN")}
+                    {isShoppingMode ? (
+                      it.sellingPrice != null && it.sellingPrice > 0 ? (
+                        <p className="font-heading text-heer-terra text-base font-semibold">
+                          ₹{it.sellingPrice.toLocaleString("en-IN")}
+                        </p>
+                      ) : (
+                        <p className="font-body text-heer-muted text-xs">Price on Request</p>
+                      )
+                    ) : (
+                      <p className="font-body text-heer-muted text-xs" data-testid={`text-wishlist-price-on-request-${it.productId}`}>
+                        Price on Request
                       </p>
                     )}
                     <div className="mt-auto pt-2 grid grid-cols-2 gap-1.5">

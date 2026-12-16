@@ -6,6 +6,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { isSupabaseConfigured, missingSupabaseEnvVars } from "@/lib/supabase";
 import { ShoppingModeProvider, useSiteStatus } from "@/context/ShoppingModeContext";
+import { WebsiteSettingsProvider } from "@/context/WebsiteSettingsContext";
 import { AuthProvider } from "@/context/AuthContext";
 import { CartProvider } from "@/context/CartContext";
 import { WishlistProvider } from "@/context/WishlistContext";
@@ -24,6 +25,7 @@ const WishlistPage = lazy(() => import("@/pages/wishlist"));
 const VastuGuidePage = lazy(() => import("@/pages/vastu-guide"));
 const BlogPage = lazy(() => import("@/pages/blog"));
 const BlogPostPage = lazy(() => import("@/pages/blog-post"));
+const AboutPage = lazy(() => import("@/pages/about"));
 const LoginPage = lazy(() => import("@/pages/login"));
 const ResetPasswordPage = lazy(() => import("@/pages/reset-password"));
 const AccountPage = lazy(() => import("@/pages/account"));
@@ -61,6 +63,7 @@ function AppRoutes() {
         <Route path="/vastu-guide" element={<VastuGuidePage />} />
         <Route path="/blog" element={<BlogPage />} />
         <Route path="/blog/:slug" element={<BlogPostPage />} />
+        <Route path="/about" element={<AboutPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/account" element={<AccountPage />} />
@@ -179,8 +182,10 @@ function App() {
             <BrowserRouter basename={import.meta.env.BASE_URL}>
               <AuthProvider>
                 <ShoppingModeProvider>
-                  <SiteShell />
-                  <Toaster />
+                  <WebsiteSettingsProvider>
+                    <SiteShell />
+                    <Toaster />
+                  </WebsiteSettingsProvider>
                 </ShoppingModeProvider>
               </AuthProvider>
             </BrowserRouter>

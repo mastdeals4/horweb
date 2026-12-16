@@ -5,7 +5,7 @@
  * fetched at runtime by the Layout JSON-LD block.
  */
 
-export const SITE_NAME = "House of Remedies by HEER";
+export const SITE_NAME = "House of Remedies by Prachi Fulfagar";
 export const SITE_TAGLINE = "Authentic Vastu, Crystal & Feng Shui Remedies";
 export const SITE_DESCRIPTION =
   "Shop authentic Vastu remedies, healing crystals, pyramids, feng shui products, yantras and dowsing tools. Expert-curated by Prachi Fulfagar — Vastu Expert, Palmist & Astrologer. Pan-India shipping.";
@@ -31,7 +31,8 @@ export const OG_IMAGE_PATH = "/opengraph.jpg";
 export const SOCIAL = {
   instagram: "https://www.instagram.com/houseofremediesbyheer/",
   facebook: "https://www.facebook.com/houseofremediesbyheer/",
-  whatsapp: "https://wa.me/918275267680",
+  whatsapp: "https://wa.me/917770001302",
+  consultationWhatsapp: "https://wa.me/918275267680",
 };
 
 /**

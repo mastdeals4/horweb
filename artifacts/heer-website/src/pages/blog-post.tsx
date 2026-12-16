@@ -33,10 +33,12 @@ import {
   parseFaqItems,
   sanitizeBlogHtml,
 } from "@/lib/blog";
-import { OG_IMAGE_PATH, SITE_NAME, SOCIAL } from "@/lib/site-meta";
+import { formatWaHref, useWebsiteSettings } from "@/context/WebsiteSettingsContext";
+import { OG_IMAGE_PATH, SITE_NAME } from "@/lib/site-meta";
 
 export default function BlogPostPage() {
   const { slug } = useParams<{ slug: string }>();
+  const { settings } = useWebsiteSettings();
   const [post, setPost] = useState<PublicBlogPost | null>(null);
   const [redirectToSlug, setRedirectToSlug] = useState<string | null>(null);
   const [related, setRelated] = useState<PublicBlogPost[]>([]);
@@ -364,7 +366,11 @@ export default function BlogPostPage() {
           </div>
           <div className="flex flex-wrap gap-3 shrink-0">
             <Button asChild className="bg-white text-heer-terra hover:bg-heer-cream">
-              <a href={SOCIAL.whatsapp} target="_blank" rel="noopener noreferrer">
+              <a
+                href={formatWaHref(settings.consultation_whatsapp, `Hi! I read "${post.title}" and would like Vastu guidance.`)}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
                 <MessageCircle className="w-4 h-4 mr-2" /> WhatsApp Us
               </a>
             </Button>

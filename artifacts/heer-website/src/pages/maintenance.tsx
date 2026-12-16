@@ -1,6 +1,8 @@
 import { Phone, MessageCircle, Sparkles } from "lucide-react";
+import { formatTelHref, formatWaHref, useWebsiteSettings } from "@/context/WebsiteSettingsContext";
 
 export default function MaintenancePage() {
+  const { settings } = useWebsiteSettings();
   return (
     <div className="min-h-screen bg-gradient-to-br from-heer-cream via-heer-stone/30 to-heer-cream-alt flex items-center justify-center px-4 py-12 relative overflow-hidden">
       {/* Decorative background mandala */}
@@ -27,7 +29,7 @@ export default function MaintenancePage() {
         </div>
 
         <p className="font-accent text-heer-gold text-[10px] uppercase tracking-[0.22em] mb-2 font-medium">
-          House of Remedies by HEER
+          {settings.website_display_name}
         </p>
         <h1 className="font-heading text-3xl md:text-4xl text-heer-text mb-3 leading-tight">
           We'll be back soon
@@ -40,7 +42,7 @@ export default function MaintenancePage() {
 
         <div className="bg-white border border-heer-sand rounded-2xl p-5 shadow-sm space-y-3">
           <a
-            href="https://wa.me/918275267680?text=Hi!%20I%20have%20a%20question%20about%20House%20of%20Remedies."
+            href={formatWaHref(settings.product_whatsapp, "Hi! I have a question about House of Remedies.")}
             target="_blank"
             rel="noopener noreferrer"
             className="flex items-center justify-center gap-2 w-full bg-[#25D366] hover:bg-[#20bd5a] text-white font-accent text-sm font-medium py-3 rounded-lg transition-colors shadow-md shadow-green-500/20"
@@ -50,12 +52,12 @@ export default function MaintenancePage() {
             Chat on WhatsApp
           </a>
           <a
-            href="tel:+918275267680"
+            href={formatTelHref(settings.product_enquiry_phone)}
             className="flex items-center justify-center gap-2 w-full border border-heer-terra/30 text-heer-terra hover:bg-heer-terra/5 font-accent text-sm font-medium py-3 rounded-lg transition-colors"
             data-testid="link-maintenance-call"
           >
             <Phone className="w-4 h-4" />
-            +91 82752 67680
+            {settings.product_enquiry_phone}
           </a>
         </div>
 

@@ -3,6 +3,7 @@ import { useSearchParams, Link } from "react-router-dom";
 import { Search, SlidersHorizontal, X, ChevronDown, ChevronUp } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/context/AuthContext";
+import { useShoppingMode } from "@/context/ShoppingModeContext";
 import { Layout } from "@/components/layout/Layout";
 import { ProductCard } from "@/components/shared/ProductCard";
 import { Seo } from "@/components/shared/Seo";
@@ -115,6 +116,7 @@ function FilterSection({
 export default function ProductsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { profile } = useAuth();
+  const { isShoppingMode } = useShoppingMode();
   const [products, setProducts] = useState<Product[]>([]);
   const [b2bRates, setB2bRates] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
@@ -128,11 +130,15 @@ export default function ProductsPage() {
   const selectedSubCategories = searchParams.getAll("sub_category");
   const selectedDirections = searchParams.getAll("direction");
   const selectedBenefits = searchParams.getAll("benefit");
-  const sort = (searchParams.get("sort") as SortKey | null) ?? "featured";
-  const minPriceRaw = searchParams.get("min") ?? "";
-  const maxPriceRaw = searchParams.get("max") ?? "";
-  const minPrice = minPriceRaw ? Number(minPriceRaw) : null;
-  const maxPrice = maxPriceRaw ? Number(maxPriceRaw) : null;
+  const rawSort = (searchParams.get("sort") as SortKey | null) ?? "featured";
+  const sort: SortKey =
+    !isShoppingMode && (rawSort === "price-asc" || rawSort === "price-desc")
+      ? "featured"
+      : rawSort;
+  const minPriceRaw = isShoppingMode ? (searchParams.get("min") ?? "") : "";
+  const maxPriceRaw = isShoppingMode ? (searchParams.get("max") ?? "") : "";
+  const minPrice = isShoppingMode && minPriceRaw ? Number(minPriceRaw) : null;
+  const maxPrice = isShoppingMode && maxPriceRaw ? Number(maxPriceRaw) : null;
 
   const updateFilter = useCallback(
     (key: string, value: string, checked: boolean) => {
@@ -191,7 +197,14 @@ export default function ProductsPage() {
       }
 
       if (search.trim()) {
-        query = query.ilike("name", `%${search.trim()}%`);
+        const q = search.trim();
+        const normalized = q.toLowerCase().replace(/\s+/g, " ");
+        if (normalized === "aura powder" || normalized.includes("aura powder")) {
+          const safeQ = q.replace(/[,%()]/g, " ");
+          query = query.or(`name.ilike.%${safeQ}%,name.ilike.%Aura Shuddhi Powder%`);
+        } else {
+          query = query.ilike("name", `%${q}%`);
+        }
       }
 
       const { data } = await query.order("name");
@@ -383,30 +396,32 @@ export default function ProductsPage() {
           ))}
         </FilterSection>
 
-        <FilterSection title="Price (₹)" defaultOpen={true}>
-          <div className="grid grid-cols-2 gap-2">
-            <Input
-              type="number"
-              inputMode="numeric"
-              min={0}
-              placeholder="Min"
-              value={minPriceRaw}
-              onChange={(e) => setSingleParam("min", e.target.value ? String(Math.max(0, Number(e.target.value))) : null)}
-              className="h-9 text-sm"
-              data-testid="input-price-min"
-            />
-            <Input
-              type="number"
-              inputMode="numeric"
-              min={0}
-              placeholder="Max"
-              value={maxPriceRaw}
-              onChange={(e) => setSingleParam("max", e.target.value ? String(Math.max(0, Number(e.target.value))) : null)}
-              className="h-9 text-sm"
-              data-testid="input-price-max"
-            />
-          </div>
-        </FilterSection>
+        {isShoppingMode && (
+          <FilterSection title="Price (₹)" defaultOpen={true}>
+            <div className="grid grid-cols-2 gap-2">
+              <Input
+                type="number"
+                inputMode="numeric"
+                min={0}
+                placeholder="Min"
+                value={minPriceRaw}
+                onChange={(e) => setSingleParam("min", e.target.value ? String(Math.max(0, Number(e.target.value))) : null)}
+                className="h-9 text-sm"
+                data-testid="input-price-min"
+              />
+              <Input
+                type="number"
+                inputMode="numeric"
+                min={0}
+                placeholder="Max"
+                value={maxPriceRaw}
+                onChange={(e) => setSingleParam("max", e.target.value ? String(Math.max(0, Number(e.target.value))) : null)}
+                className="h-9 text-sm"
+                data-testid="input-price-max"
+              />
+            </div>
+          </FilterSection>
+        )}
 
         <FilterSection title="Benefit" defaultOpen={false}>
           {BENEFITS.map((ben) => (
@@ -665,7 +680,9 @@ export default function ProductsPage() {
                       className="h-9 px-3 pr-8 rounded-md border border-heer-sand bg-white text-sm font-body text-heer-text focus:outline-none focus:ring-2 focus:ring-heer-terra/30 focus:border-heer-terra/40 cursor-pointer"
                       data-testid="select-sort"
                     >
-                      {SORT_OPTIONS.map((o) => (
+                      {SORT_OPTIONS.filter(
+                        (o) => isShoppingMode || (o.value !== "price-asc" && o.value !== "price-desc"),
+                      ).map((o) => (
                         <option key={o.value} value={o.value} data-testid={`option-sort-${o.value}`}>
                           {o.label}
                         </option>

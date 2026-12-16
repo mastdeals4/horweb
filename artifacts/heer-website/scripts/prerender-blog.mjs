@@ -18,7 +18,7 @@ import { fileURLToPath } from "node:url";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = resolve(__dirname, "../dist/public");
 const SITE = (process.env.SITE_ORIGIN ?? "https://houseofremedies.in").replace(/\/$/, "");
-const SITE_NAME = "House of Remedies by HEER";
+const SITE_NAME = "House of Remedies by Prachi Fulfagar";
 
 async function loadLocalEnv() {
   try {

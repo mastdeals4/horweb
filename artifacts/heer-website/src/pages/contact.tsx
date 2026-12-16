@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Phone, Mail, MapPin, Clock, MessageCircle, Send } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { formatTelHref, formatWaHref, useWebsiteSettings } from "@/context/WebsiteSettingsContext";
 import { Layout } from "@/components/layout/Layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,6 +10,7 @@ import { useToast } from "@/hooks/use-toast";
 
 export default function ContactPage() {
   const { toast } = useToast();
+  const { settings } = useWebsiteSettings();
   const [loading, setLoading] = useState(false);
   const [form, setForm] = useState({ name: "", phone: "", email: "", message: "" });
 
@@ -60,11 +62,27 @@ export default function ContactPage() {
                   <div className="w-10 h-10 bg-heer-stone rounded-xl flex items-center justify-center shrink-0">
                     <Phone className="w-5 h-5 text-heer-terra" />
                   </div>
-                  <div>
-                    <p className="font-accent text-xs text-heer-muted uppercase tracking-wider mb-0.5">Phone / WhatsApp</p>
-                    <a href="tel:+918275267680" className="font-body text-heer-text hover:text-heer-terra transition-colors text-base">
-                      +91 82752 67680
-                    </a>
+                  <div className="space-y-1">
+                    <div>
+                      <p className="font-accent text-xs text-heer-muted uppercase tracking-wider mb-0.5">Product Enquiries</p>
+                      <a
+                        href={formatTelHref(settings.product_enquiry_phone)}
+                        className="font-body text-heer-text hover:text-heer-terra transition-colors text-base"
+                        data-testid="link-product-enquiry-phone"
+                      >
+                        {settings.product_enquiry_phone}
+                      </a>
+                    </div>
+                    <div>
+                      <p className="font-accent text-xs text-heer-muted uppercase tracking-wider mb-0.5">Vastu Consultations</p>
+                      <a
+                        href={formatTelHref(settings.consultation_phone)}
+                        className="font-body text-heer-text hover:text-heer-terra transition-colors text-base"
+                        data-testid="link-consultation-phone"
+                      >
+                        {settings.consultation_phone}
+                      </a>
+                    </div>
                   </div>
                 </li>
                 <li className="flex items-start gap-4">
@@ -73,8 +91,11 @@ export default function ContactPage() {
                   </div>
                   <div>
                     <p className="font-accent text-xs text-heer-muted uppercase tracking-wider mb-0.5">Email</p>
-                    <a href="mailto:hello@houseofremedies.in" className="font-body text-heer-text hover:text-heer-terra transition-colors text-base">
-                      hello@houseofremedies.in
+                    <a
+                      href={`mailto:${settings.public_contact_email}`}
+                      className="font-body text-heer-text hover:text-heer-terra transition-colors text-base"
+                    >
+                      {settings.public_contact_email}
                     </a>
                   </div>
                 </li>
@@ -105,17 +126,30 @@ export default function ContactPage() {
               <p className="font-body text-sm text-heer-muted mb-4">
                 For the fastest response, message us directly on WhatsApp. We typically reply within a few minutes.
               </p>
-              <a
-                href="https://wa.me/918275267680?text=Hi!%20I%20have%20a%20question%20about%20House%20of%20Remedies."
-                target="_blank"
-                rel="noopener noreferrer"
-                data-testid="link-whatsapp-contact"
-              >
-                <Button variant="whatsapp" className="gap-2 w-full sm:w-auto">
-                  <MessageCircle className="w-4 h-4" />
-                  Chat on WhatsApp
-                </Button>
-              </a>
+              <div className="flex flex-wrap gap-3">
+                <a
+                  href={formatWaHref(settings.product_whatsapp, "Hi! I have a question about a product at House of Remedies.")}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-testid="link-whatsapp-contact"
+                >
+                  <Button variant="whatsapp" className="gap-2 w-full sm:w-auto">
+                    <MessageCircle className="w-4 h-4" />
+                    Product Enquiry (WhatsApp)
+                  </Button>
+                </a>
+                <a
+                  href={formatWaHref(settings.consultation_whatsapp, "Hi! I'd like to book a Vastu consultation.")}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-testid="link-whatsapp-consultation-contact"
+                >
+                  <Button variant="outline" className="gap-2 w-full sm:w-auto border-heer-terra text-heer-terra hover:bg-heer-terra/5">
+                    <MessageCircle className="w-4 h-4" />
+                    Vastu Consultation
+                  </Button>
+                </a>
+              </div>
             </div>
           </div>
 

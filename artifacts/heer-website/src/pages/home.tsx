@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { ArrowRight, Shield, Star, Truck, Headphones, Sparkles, CheckCircle, Tag, Package } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/context/AuthContext";
+import { formatWaHref, useWebsiteSettings } from "@/context/WebsiteSettingsContext";
 import { Layout } from "@/components/layout/Layout";
 import { ProductCard } from "@/components/shared/ProductCard";
 import { Seo } from "@/components/shared/Seo";
@@ -128,7 +129,9 @@ const STEPS = [
 
 export default function HomePage() {
   const { profile } = useAuth();
+  const { settings } = useWebsiteSettings();
   const [products, setProducts] = useState<FeaturedProduct[]>([]);
+  const [productCount, setProductCount] = useState<number | null>(null);
   const [b2bRates, setB2bRates] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
   const [bundles, setBundles] = useState<FeaturedBundle[]>([]);
@@ -160,6 +163,15 @@ export default function HomePage() {
           .slice(0, 8);
         setProducts(visible);
         setLoading(false);
+      });
+
+    supabase
+      .from("products")
+      .select("id", { count: "exact", head: true })
+      .eq("is_active", true)
+      .eq("show_on_website", true)
+      .then(({ count }) => {
+        if (typeof count === "number") setProductCount(count);
       });
   }, []);
 
@@ -250,10 +262,12 @@ export default function HomePage() {
                 <MandalaRing className="w-12 h-12 opacity-50" />
               </div>
             </div>
-            <div className="absolute -top-3 -right-3 bg-heer-terra text-white rounded-full w-12 h-12 flex flex-col items-center justify-center shadow-md">
-              <span className="font-heading text-sm leading-none font-semibold">84</span>
-              <span className="font-accent text-[7px] uppercase tracking-wider">Items</span>
-            </div>
+            {productCount != null && productCount > 0 && (
+              <div className="absolute -top-3 -right-3 bg-heer-terra text-white rounded-full w-12 h-12 flex flex-col items-center justify-center shadow-md" data-testid="hero-product-count-badge">
+                <span className="font-heading text-sm leading-none font-semibold">{productCount}</span>
+                <span className="font-accent text-[7px] uppercase tracking-wider">Items</span>
+              </div>
+            )}
           </div>
         </div>
 
@@ -274,7 +288,10 @@ export default function HomePage() {
 
             {/* Stats row */}
             <div className="flex items-center gap-5 mb-5 divide-x divide-heer-sand">
-              {[["84+", "Products"], ["500+", "Homes"], ["10+", "Yrs Expertise"]].map(([num, label]) => (
+              {[
+                ...(productCount != null && productCount > 0 ? [[String(productCount), "Remedies"]] : []),
+                ["10+", "Yrs Expertise"],
+              ].map(([num, label]) => (
                 <div key={label} className="text-center first:pl-0 pl-5">
                   <p className="font-heading text-lg text-heer-terra font-semibold leading-none">{num}</p>
                   <p className="font-accent text-[9px] text-heer-muted uppercase tracking-wider mt-0.5">{label}</p>
@@ -412,7 +429,9 @@ export default function HomePage() {
 
           <div className="text-center mt-6">
             <Button asChild variant="outline" className="border-heer-terra/30 text-heer-terra font-accent text-sm gap-2" data-testid="button-view-all-products-mobile">
-              <Link to="/products">View All 84 Remedies <ArrowRight className="w-4 h-4" /></Link>
+              <Link to="/products">
+                {productCount != null && productCount > 0 ? `View All ${productCount} Remedies` : "View All Remedies"} <ArrowRight className="w-4 h-4" />
+              </Link>
             </Button>
           </div>
         </div>
@@ -563,7 +582,7 @@ export default function HomePage() {
                   {icon:<Sparkles className="w-4 h-4"/>, label:"Expert-curated products"},
                   {icon:<Shield className="w-4 h-4"/>, label:"Authentic & fault-free"},
                   {icon:<Truck className="w-4 h-4"/>, label:"Pan-India shipping"},
-                  {icon:<Star className="w-4 h-4"/>, label:"500+ homes served"},
+                  {icon:<CheckCircle className="w-4 h-4"/>, label:"Vastu-certified remedies"},
                 ].map(item=>(
                   <div key={item.label} className="flex items-center gap-2.5">
                     <div className="w-7 h-7 rounded-full bg-heer-terra/10 flex items-center justify-center text-heer-terra shrink-0">{item.icon}</div>
@@ -588,12 +607,16 @@ export default function HomePage() {
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 text-center">
           <p className="font-accent text-heer-gold text-xs uppercase tracking-[0.22em] mb-3">Ready to Transform Your Home?</p>
           <h2 className="font-heading text-3xl md:text-4xl text-white mb-4">Begin your Vastu journey today.</h2>
-          <p className="font-body text-white/60 text-base mb-8 max-w-md mx-auto">Browse 84+ authentic remedies or get guidance directly from Prachi via WhatsApp.</p>
+          <p className="font-body text-white/60 text-base mb-8 max-w-md mx-auto">
+            {productCount != null && productCount > 0
+              ? `Browse ${productCount} authentic remedies or get guidance directly from Prachi via WhatsApp.`
+              : "Browse our authentic remedies or get guidance directly from Prachi via WhatsApp."}
+          </p>
           <div className="flex flex-wrap items-center justify-center gap-4">
             <Button asChild size="lg" className="bg-heer-terra hover:bg-heer-terra-dark text-white gap-2 font-accent text-sm shadow-lg shadow-heer-terra/30">
               <Link to="/products">Shop All Remedies <ArrowRight className="w-4 h-4" /></Link>
             </Button>
-            <a href="https://wa.me/918275267680?text=Hi!%20I%20want%20guidance%20on%20Vastu%20remedies%20for%20my%20home." target="_blank" rel="noopener noreferrer">
+            <a href={formatWaHref(settings.consultation_whatsapp, "Hi! I want guidance on Vastu remedies for my home.")} target="_blank" rel="noopener noreferrer">
               <Button size="lg" variant="outline" className="border-white/20 text-white hover:bg-white/10 font-accent text-sm gap-2">
                 Chat on WhatsApp
               </Button>

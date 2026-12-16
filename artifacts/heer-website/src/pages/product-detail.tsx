@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useShoppingMode } from "@/context/ShoppingModeContext";
+import { formatWaHref, useWebsiteSettings } from "@/context/WebsiteSettingsContext";
 import { useAuth } from "@/context/AuthContext";
 import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
@@ -267,6 +268,7 @@ export default function ProductDetailPage() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
   const { isShoppingMode } = useShoppingMode();
+  const { settings } = useWebsiteSettings();
   const { profile } = useAuth();
   const { addItem, openCart } = useCart();
   const { has: isInWishlist, toggle: toggleWishlist } = useWishlist();
@@ -914,13 +916,6 @@ export default function ProductDetailPage() {
                   </div>
                 )}
 
-                {/* Rating placeholder */}
-                <div className="flex items-center gap-2 mt-3">
-                  <div className="flex items-center gap-0.5">
-                    {[1,2,3,4,5].map(i => <span key={i} className="text-heer-terra text-sm">★</span>)}
-                  </div>
-                  <span className="font-accent text-xs text-heer-muted">5.0 · Trusted by 500+ homes</span>
-                </div>
               </div>
 
               {/* Benefit chips */}
@@ -1115,7 +1110,7 @@ export default function ProductDetailPage() {
                   </button>
                   <span className="w-px h-3 bg-heer-sand" aria-hidden="true" />
                   <a
-                    href={`https://wa.me/918275267680?text=${encodeURIComponent(whatsappProductText)}`}
+                    href={formatWaHref(settings.product_whatsapp, whatsappProductText)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 hover:text-[#25D366] transition-colors"

@@ -40,6 +40,7 @@ const STATIC_ROUTES = [
   { loc: "/bundles",     priority: "0.8", changefreq: "weekly" },
   { loc: "/vastu-guide", priority: "0.7", changefreq: "monthly"},
   { loc: "/blog",        priority: "0.9", changefreq: "daily"  },
+  { loc: "/about",       priority: "0.6", changefreq: "monthly"},
   { loc: "/contact",     priority: "0.5", changefreq: "yearly" },
 ];
 

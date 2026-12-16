@@ -1,7 +1,22 @@
 import { Link } from "react-router-dom";
-import { Phone, Mail, MapPin, Instagram, Facebook } from "lucide-react";
+import { Phone, Mail, MapPin, Instagram, Facebook, Youtube, MessageCircle } from "lucide-react";
+import {
+  formatTelHref,
+  formatWaHref,
+  isValidExternalUrl,
+  useWebsiteSettings,
+} from "@/context/WebsiteSettingsContext";
 
 export function Footer() {
+  const { settings } = useWebsiteSettings();
+  const showYoutube = settings.youtube_enabled && isValidExternalUrl(settings.youtube_url);
+  const showFacebook = settings.facebook_enabled && isValidExternalUrl(settings.facebook_url);
+  const showInstagram = settings.instagram_enabled && isValidExternalUrl(settings.instagram_url);
+  const whatsappHref =
+    settings.whatsapp_enabled && isValidExternalUrl(settings.whatsapp_url)
+      ? settings.whatsapp_url
+      : formatWaHref(settings.product_whatsapp);
+
   return (
     <footer className="bg-heer-text text-white mt-20">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
@@ -10,44 +25,63 @@ export function Footer() {
           {/* Brand */}
           <div className="sm:col-span-2 lg:col-span-1">
             <div className="flex items-center gap-2 mb-4">
-              <div className="w-8 h-8 bg-heer-terra rounded-full flex items-center justify-center">
+              <div className="w-8 h-8 bg-heer-terra rounded-full flex items-center justify-center shrink-0">
                 <span className="text-white font-heading font-bold text-sm">H</span>
               </div>
               <div>
-                <p className="font-heading font-semibold text-base">House of Remedies</p>
-                <p className="font-accent text-heer-gold text-[10px] uppercase tracking-widest">by HEER</p>
+                <p className="font-heading font-semibold text-base leading-tight">House of Remedies</p>
+                <p className="font-accent text-heer-gold text-[10px] uppercase tracking-widest">by Prachi Fulfagar</p>
               </div>
             </div>
             <p className="font-body text-gray-400 text-sm leading-relaxed mb-4">
-              Premium Vastu remedies crafted with intention. Restore energy, harmony and ease to every corner of your home.
+              {settings.website_tagline}
             </p>
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3" data-testid="footer-social-links">
+              {showYoutube && (
+                <a
+                  href={settings.youtube_url!}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center hover:bg-heer-terra transition-colors"
+                  aria-label="YouTube"
+                  data-testid="footer-social-youtube"
+                >
+                  <Youtube className="w-4 h-4" />
+                </a>
+              )}
+              {showInstagram && (
+                <a
+                  href={settings.instagram_url!}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center hover:bg-heer-terra transition-colors"
+                  aria-label="Instagram"
+                  data-testid="footer-social-instagram"
+                >
+                  <Instagram className="w-4 h-4" />
+                </a>
+              )}
+              {showFacebook && (
+                <a
+                  href={settings.facebook_url!}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center hover:bg-heer-terra transition-colors"
+                  aria-label="Facebook"
+                  data-testid="footer-social-facebook"
+                >
+                  <Facebook className="w-4 h-4" />
+                </a>
+              )}
               <a
-                href="https://instagram.com"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center hover:bg-heer-terra transition-colors"
-                aria-label="Instagram"
-              >
-                <Instagram className="w-4 h-4" />
-              </a>
-              <a
-                href="https://facebook.com"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center hover:bg-heer-terra transition-colors"
-                aria-label="Facebook"
-              >
-                <Facebook className="w-4 h-4" />
-              </a>
-              <a
-                href="https://wa.me/918275267680"
+                href={whatsappHref}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center hover:bg-green-600 transition-colors"
                 aria-label="WhatsApp"
+                data-testid="footer-social-whatsapp"
               >
-                <Phone className="w-4 h-4" />
+                <MessageCircle className="w-4 h-4" />
               </a>
             </div>
           </div>
@@ -61,6 +95,7 @@ export function Footer() {
                 { label: "All Products", to: "/products" },
                 { label: "Vastu Guide", to: "/vastu-guide" },
                 { label: "Blog", to: "/blog" },
+                { label: "About Us", to: "/about" },
                 { label: "Contact Us", to: "/contact" },
                 { label: "My Account", to: "/account" },
               ].map((link) => (
@@ -102,13 +137,28 @@ export function Footer() {
           <div>
             <h4 className="font-heading text-base font-semibold mb-4">Contact Us</h4>
             <ul className="space-y-3">
-              <li className="flex items-center gap-2.5 font-body text-sm text-gray-400">
-                <Phone className="w-4 h-4 text-heer-gold shrink-0" />
-                <a href="tel:+918275267680" className="hover:text-heer-gold transition-colors">+91 82752 67680</a>
+              <li className="flex items-start gap-2.5 font-body text-sm text-gray-400">
+                <Phone className="w-4 h-4 text-heer-gold shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <div>
+                    <span className="block text-[10px] uppercase tracking-wider text-gray-500">Product Enquiries</span>
+                    <a href={formatTelHref(settings.product_enquiry_phone)} className="hover:text-heer-gold transition-colors">
+                      {settings.product_enquiry_phone}
+                    </a>
+                  </div>
+                  <div>
+                    <span className="block text-[10px] uppercase tracking-wider text-gray-500">Vastu Consultations</span>
+                    <a href={formatTelHref(settings.consultation_phone)} className="hover:text-heer-gold transition-colors">
+                      {settings.consultation_phone}
+                    </a>
+                  </div>
+                </div>
               </li>
               <li className="flex items-center gap-2.5 font-body text-sm text-gray-400">
                 <Mail className="w-4 h-4 text-heer-gold shrink-0" />
-                <a href="mailto:hello@houseofremedies.in" className="hover:text-heer-gold transition-colors">hello@houseofremedies.in</a>
+                <a href={`mailto:${settings.public_contact_email}`} className="hover:text-heer-gold transition-colors">
+                  {settings.public_contact_email}
+                </a>
               </li>
               <li className="flex items-start gap-2.5 font-body text-sm text-gray-400">
                 <MapPin className="w-4 h-4 text-heer-gold shrink-0 mt-0.5" />
