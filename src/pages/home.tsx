@@ -2,10 +2,6 @@ import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowRight,
-  Shield,
-  Sparkles,
-  Truck,
-  Headphones,
   CheckCircle,
   Tag,
   Package,
@@ -19,7 +15,16 @@ import { useTaxonomy } from "@/lib/use-taxonomy";
 import { fetchPublishedPosts, formatBlogDate, type PublicBlogPost } from "@/lib/blog";
 import { Layout } from "@/components/layout/Layout";
 import { ProductCard } from "@/components/shared/ProductCard";
-import { HeerLotusLogo, HeerVastuCompass } from "@/components/shared/HeerIcons";
+import {
+  HeerLotusLogo,
+  HeerInteractiveVastuCompass,
+  HeerDirectionGlyph,
+  HeerAuthenticIcon,
+  HeerGuidanceIcon,
+  HeerShippingIcon,
+  HeerSupportIcon,
+  HeerBotanicalCorner,
+} from "@/components/shared/HeerIcons";
 import { Reveal } from "@/components/shared/Reveal";
 import { Seo } from "@/components/shared/Seo";
 import { Button } from "@/components/ui/button";
@@ -90,17 +95,11 @@ const INTENTIONS = [
   { label: "Peace & Clarity", filter: "Peace", image: "/images/intention-peace.jpg" },
 ];
 
-function dirAbbr(d: string): string {
-  if (!d.includes("-")) return d.charAt(0);
-  const [a, b] = d.split("-");
-  return a.charAt(0) + b.charAt(0);
-}
-
 const TRUST_ITEMS = [
-  { icon: <Shield className="w-5 h-5" />, title: "Authentic Remedies", sub: "Curated & energised" },
-  { icon: <Sparkles className="w-5 h-5" />, title: "Expert Guidance", sub: "By Prachi Fulfagar" },
-  { icon: <Truck className="w-5 h-5" />, title: "Pan-India Shipping", sub: "Safe & insured" },
-  { icon: <Headphones className="w-5 h-5" />, title: "WhatsApp Support", sub: "Quick & personal" },
+  { icon: <HeerAuthenticIcon className="w-5 h-5 text-heer-terra" />, title: "Authentic Remedies", sub: "Curated & energised" },
+  { icon: <HeerGuidanceIcon className="w-5 h-5 text-heer-terra" />, title: "Expert Guidance", sub: "By Prachi Fulfagar" },
+  { icon: <HeerShippingIcon className="w-5 h-5 text-heer-terra" />, title: "Pan-India Shipping", sub: "Safe & insured" },
+  { icon: <HeerSupportIcon className="w-5 h-5 text-heer-terra" />, title: "WhatsApp Support", sub: "Quick & personal" },
 ];
 
 const STEPS = [
@@ -131,6 +130,7 @@ export default function HomePage() {
   const [loading, setLoading] = useState(true);
   const [bundles, setBundles] = useState<FeaturedBundle[]>([]);
   const [articles, setArticles] = useState<PublicBlogPost[]>([]);
+  const [activeDirection, setActiveDirection] = useState<string>("North");
 
   const isB2B = profile?.category === "B2B";
 
@@ -241,7 +241,7 @@ export default function HomePage() {
 
       {/* ══ 1. EDITORIAL LIFESTYLE HERO ═════════════════════════════════════ */}
       <section className="relative overflow-hidden bg-heer-cream border-b border-heer-sand">
-        <div className="relative min-h-[440px] sm:min-h-[500px] lg:min-h-[540px] flex items-center">
+        <div className="relative min-h-[390px] sm:min-h-[440px] lg:min-h-[480px] flex items-center">
           <img
             src="/images/hero-vastu.jpg"
             alt="Sunlit interior with brass Vastu pyramid, natural crystals, and blooming lotus"
@@ -252,12 +252,12 @@ export default function HomePage() {
             className="absolute inset-0"
             style={{
               background:
-                "linear-gradient(90deg, rgba(247,242,234,0.95) 0%, rgba(247,242,234,0.86) 44%, rgba(247,242,234,0.22) 76%, rgba(247,242,234,0.05) 100%)",
+                "linear-gradient(90deg, rgba(247,242,234,0.96) 0%, rgba(247,242,234,0.88) 44%, rgba(247,242,234,0.20) 76%, rgba(247,242,234,0.04) 100%)",
             }}
           />
 
-          <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20 w-full">
-            <div className="max-w-xl space-y-5">
+          <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 w-full">
+            <div className="max-w-xl space-y-4">
               <p className="font-accent text-[11px] uppercase tracking-[0.24em] text-heer-gold font-semibold">
                 {settings.website_display_name}
               </p>
@@ -271,7 +271,7 @@ export default function HomePage() {
                 home, work, and life.
               </p>
 
-              <div className="flex flex-wrap items-center gap-3 pt-2">
+              <div className="flex flex-wrap items-center gap-3 pt-1">
                 <Button
                   asChild
                   size="lg"
@@ -286,7 +286,7 @@ export default function HomePage() {
                   asChild
                   size="lg"
                   variant="outline"
-                  className="gap-2 font-accent text-sm border-heer-terra/35 text-heer-terra hover:bg-white bg-white/85 rounded-lg"
+                  className="gap-2 font-accent text-sm border-heer-terra/35 text-heer-terra hover:bg-white bg-white/90 rounded-lg"
                   data-testid="button-hero-guide"
                 >
                   <Link to="/vastu-guide">Get Vastu Guidance</Link>
@@ -299,11 +299,11 @@ export default function HomePage() {
 
       {/* ══ 2. TRUST HIGHLIGHTS BAR ═════════════════════════════════════════ */}
       <div className="bg-white border-b border-heer-sand">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 lg:divide-x lg:divide-heer-sand">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 sm:py-4">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 lg:divide-x lg:divide-heer-sand">
             {TRUST_ITEMS.map((item) => (
-              <div key={item.title} className="flex items-center justify-center gap-3 px-3">
-                <div className="w-10 h-10 rounded-full bg-heer-cream border border-heer-sand flex items-center justify-center text-heer-gold shrink-0">
+              <div key={item.title} className="flex items-center justify-center gap-3 px-2">
+                <div className="w-9 h-9 rounded-full bg-heer-cream border border-heer-gold/40 flex items-center justify-center shrink-0">
                   {item.icon}
                 </div>
                 <div>
@@ -319,10 +319,10 @@ export default function HomePage() {
       </div>
 
       {/* ══ 3. SHOP BY INTENTION (6 LIFESTYLE TILES) ════════════════════════ */}
-      <section className="py-12 sm:py-16 bg-heer-cream">
+      <section className="py-8 sm:py-11 bg-heer-cream">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <Reveal>
-            <div className="flex items-end justify-between gap-4 mb-7">
+            <div className="flex items-end justify-between gap-4 mb-5">
               <div>
                 <p className="font-accent text-[10px] uppercase tracking-[0.22em] text-heer-gold font-semibold mb-1">
                   Purpose-Led Curation
@@ -365,10 +365,10 @@ export default function HomePage() {
       </section>
 
       {/* ══ 4. FEATURED REMEDIES (4-COL DATABASE PRODUCTS) ══════════════════ */}
-      <section className="py-12 sm:py-16 bg-white border-y border-heer-sand">
+      <section className="py-8 sm:py-11 bg-white border-y border-heer-sand">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <Reveal>
-            <div className="flex items-end justify-between mb-7">
+            <div className="flex items-end justify-between mb-5">
               <div>
                 <p className="font-accent text-[10px] uppercase tracking-[0.22em] text-heer-gold font-semibold mb-1">
                   Handpicked from Our Collection
@@ -452,11 +452,11 @@ export default function HomePage() {
       </section>
 
       {/* ══ 5. VASTU DIRECTION COMPASS & 8 ZONES ════════════════════════════ */}
-      <section className="py-14 sm:py-16 bg-heer-cream">
+      <section className="py-9 sm:py-11 bg-heer-cream relative overflow-hidden">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <Reveal>
-            <div className="grid lg:grid-cols-12 gap-10 items-center mb-10">
-              <div className="lg:col-span-7 space-y-3">
+            <div className="grid lg:grid-cols-12 gap-6 items-center mb-7">
+              <div className="lg:col-span-7 space-y-2.5">
                 <p className="font-accent text-[10px] uppercase tracking-[0.22em] text-heer-gold font-semibold">
                   Eight Sacred Zones
                 </p>
@@ -464,39 +464,66 @@ export default function HomePage() {
                   Shop by Vastu Direction
                 </h2>
                 <p className="font-body text-heer-muted text-sm sm:text-base max-w-xl leading-relaxed">
-                  Every direction in your home or workplace governs a distinct aspect of life. Select a
-                  direction to discover authentic remedies suited to that zone.
+                  Every direction in your home or workplace governs a distinct aspect of life. Select any
+                  point on the compass or below to explore matching remedies.
                 </p>
+                <div className="pt-1 flex flex-wrap items-center gap-3">
+                  <span className="inline-flex items-center gap-2 bg-white border border-heer-gold/40 rounded-full px-3.5 py-1 text-xs font-accent text-heer-terra">
+                    <HeerDirectionGlyph direction={activeDirection} className="w-3.5 h-3.5 text-heer-gold" />
+                    Selected: <strong>{activeDirection}</strong>
+                  </span>
+                  <Link
+                    to={`/products?direction=${encodeURIComponent(activeDirection)}`}
+                    className="font-accent text-xs font-medium text-heer-terra hover:underline inline-flex items-center gap-1"
+                  >
+                    Browse {activeDirection} Remedies <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                </div>
               </div>
               <div className="lg:col-span-5 flex justify-center lg:justify-end">
-                <div className="w-44 h-44 sm:w-52 sm:h-52">
-                  <HeerVastuCompass />
+                <div className="w-48 h-48 sm:w-56 sm:h-56">
+                  <HeerInteractiveVastuCompass
+                    selectedDirection={activeDirection}
+                    onSelectDirection={setActiveDirection}
+                  />
                 </div>
               </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5" data-testid="grid-directions">
-              {DIRECTIONS.map((d) => (
-                <Link
-                  key={d.dir}
-                  to={`/products?direction=${encodeURIComponent(d.dir)}`}
-                  data-testid={`card-direction-${d.dir}`}
-                  className="group bg-white border border-heer-sand rounded-xl px-4 py-5 text-center hover:border-heer-gold hover:shadow-md transition-all"
-                >
-                  <div className="w-11 h-11 rounded-full border border-heer-gold/50 bg-heer-cream flex items-center justify-center mx-auto mb-2.5 group-hover:bg-heer-terra group-hover:border-heer-terra transition-colors">
-                    <span className="font-heading text-heer-terra text-[13px] font-semibold group-hover:text-white transition-colors">
-                      {dirAbbr(d.dir)}
-                    </span>
-                  </div>
-                  <p className="font-heading text-heer-text text-sm sm:text-base font-semibold group-hover:text-heer-terra transition-colors">
-                    {d.dir}
-                  </p>
-                  <p className="font-body text-heer-muted text-xs mt-1 leading-snug">{d.desc}</p>
-                  <p className="font-accent text-[9px] uppercase tracking-wider text-heer-gold mt-2">
-                    {d.ruler} · {d.element}
-                  </p>
-                </Link>
-              ))}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3" data-testid="grid-directions">
+              {DIRECTIONS.map((d) => {
+                const isSelected = activeDirection === d.dir;
+                return (
+                  <Link
+                    key={d.dir}
+                    to={`/products?direction=${encodeURIComponent(d.dir)}`}
+                    onMouseEnter={() => setActiveDirection(d.dir)}
+                    data-testid={`card-direction-${d.dir}`}
+                    className={`group bg-white border rounded-xl px-3.5 py-4 text-center transition-all ${
+                      isSelected
+                        ? "border-heer-terra shadow-sm ring-1 ring-heer-terra/15"
+                        : "border-heer-sand hover:border-heer-gold hover:shadow-md"
+                    }`}
+                  >
+                    <div
+                      className={`w-10 h-10 rounded-full border flex items-center justify-center mx-auto mb-2 transition-colors ${
+                        isSelected
+                          ? "bg-heer-terra border-heer-terra text-white"
+                          : "border-heer-gold/50 bg-heer-cream text-heer-terra group-hover:bg-heer-terra group-hover:border-heer-terra group-hover:text-white"
+                      }`}
+                    >
+                      <HeerDirectionGlyph direction={d.dir} className="w-4 h-4" />
+                    </div>
+                    <p className="font-heading text-heer-text text-sm sm:text-base font-semibold group-hover:text-heer-terra transition-colors">
+                      {d.dir}
+                    </p>
+                    <p className="font-body text-heer-muted text-xs mt-0.5 leading-snug">{d.desc}</p>
+                    <p className="font-accent text-[9px] uppercase tracking-wider text-heer-gold mt-1.5">
+                      {d.ruler} · {d.element}
+                    </p>
+                  </Link>
+                );
+              })}
             </div>
           </Reveal>
         </div>
@@ -504,10 +531,10 @@ export default function HomePage() {
 
       {/* ══ 6. CURATED COLLECTIONS + EDITORIAL CAMPAIGN BANNER ══════════════ */}
       {taxonomy.length > 0 && (
-        <section className="py-12 bg-heer-cream-alt/55 border-y border-heer-sand">
+        <section className="py-9 sm:py-11 bg-heer-cream-alt/55 border-y border-heer-sand">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <Reveal>
-              <div className="text-center mb-8">
+              <div className="text-center mb-6">
                 <p className="font-accent text-[10px] uppercase tracking-[0.22em] text-heer-gold font-semibold mb-1">
                   Browse by Category
                 </p>
@@ -628,13 +655,14 @@ export default function HomePage() {
       )}
 
       {/* ══ 7. PRACHI FULFAGAR BRAND STORY ══════════════════════════════════ */}
-      <section className="py-14 sm:py-16 bg-heer-cream">
+      <section className="py-9 sm:py-11 bg-heer-cream">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <Reveal>
-            <div className="bg-white border border-heer-sand rounded-2xl p-6 sm:p-10 grid md:grid-cols-12 gap-8 items-center shadow-sm">
+            <div className="relative overflow-hidden bg-white border border-heer-sand rounded-2xl p-6 sm:p-8 grid md:grid-cols-12 gap-6 items-center shadow-sm">
+              <HeerBotanicalCorner className="hidden sm:block absolute bottom-0 right-0 w-28 h-28 pointer-events-none opacity-80" />
               <div className="md:col-span-5 flex justify-center">
-                <div className="w-full max-w-[300px] rounded-xl bg-heer-cream border border-heer-sand p-8 flex flex-col items-center text-center">
-                  <HeerLotusLogo className="w-16 h-12 mb-3" />
+                <div className="w-full max-w-[280px] rounded-xl bg-heer-cream border border-heer-gold/30 p-6 flex flex-col items-center text-center">
+                  <HeerLotusLogo className="w-14 h-10 mb-2.5" />
                   <p className="font-heading text-2xl font-semibold text-heer-terra">Prachi Fulfagar</p>
                   <p className="font-accent text-[10px] uppercase tracking-[0.22em] text-heer-gold mt-1">
                     Vastu · Palmistry · Astrology
@@ -642,7 +670,7 @@ export default function HomePage() {
                 </div>
               </div>
 
-              <div className="md:col-span-7 space-y-4">
+              <div className="md:col-span-7 space-y-3 relative z-10">
                 <p className="font-accent text-[10px] uppercase tracking-[0.22em] text-heer-gold font-semibold">
                   Meet the Founder
                 </p>
@@ -656,9 +684,9 @@ export default function HomePage() {
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
                   {[
-                    { icon: <Sparkles className="w-4 h-4" />, label: "Expert-curated remedies" },
+                    { icon: <HeerGuidanceIcon className="w-4 h-4" />, label: "Expert-curated remedies" },
                     { icon: <CheckCircle className="w-4 h-4" />, label: "Authentic materials" },
-                    { icon: <Truck className="w-4 h-4" />, label: "Pan-India shipping" },
+                    { icon: <HeerShippingIcon className="w-4 h-4" />, label: "Pan-India shipping" },
                   ].map((item) => (
                     <div key={item.label} className="flex items-center gap-2">
                       <span className="text-heer-gold shrink-0">{item.icon}</span>
@@ -666,7 +694,7 @@ export default function HomePage() {
                     </div>
                   ))}
                 </div>
-                <div className="pt-2">
+                <div className="pt-1">
                   <Button asChild className="bg-heer-terra hover:bg-heer-terra-dark text-white font-accent text-xs gap-2">
                     <Link to="/about">
                       Our Story <ArrowRight className="w-3.5 h-3.5" />
@@ -680,10 +708,10 @@ export default function HomePage() {
       </section>
 
       {/* ══ 8. HOW TO CHOOSE A REMEDY & JOURNAL ═════════════════════════════ */}
-      <section className="py-12 sm:py-14 bg-white border-t border-heer-sand">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-14">
+      <section className="py-9 sm:py-11 bg-white border-t border-heer-sand">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
           <Reveal>
-            <div className="text-center mb-8">
+            <div className="text-center mb-6">
               <p className="font-accent text-[10px] uppercase tracking-[0.22em] text-heer-gold font-semibold mb-1">
                 Simple Process
               </p>
@@ -763,14 +791,14 @@ export default function HomePage() {
 
       {/* ══ 9. CONSULTATION CTA BANNER ══════════════════════════════════════ */}
       <section className="bg-heer-terra text-white">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 text-center">
-          <p className="font-accent text-heer-champagne text-xs uppercase tracking-[0.22em] mb-3">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12 text-center">
+          <p className="font-accent text-heer-champagne text-xs uppercase tracking-[0.22em] mb-2">
             Personalised Vastu Guidance
           </p>
-          <h2 className="font-heading text-3xl md:text-4xl text-white mb-4">
+          <h2 className="font-heading text-3xl md:text-4xl text-white mb-3">
             Begin your Vastu journey today.
           </h2>
-          <p className="font-body text-white/80 text-base mb-8 max-w-md mx-auto">
+          <p className="font-body text-white/80 text-sm sm:text-base mb-6 max-w-md mx-auto">
             {productCount != null && productCount > 0
               ? `Explore ${productCount} authentic remedies or request personalised Vastu guidance on WhatsApp.`
               : "Explore our authentic remedies or request personalised Vastu guidance on WhatsApp."}

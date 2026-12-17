@@ -3,6 +3,7 @@ import { useNavigate, useLocation, Link } from "react-router-dom";
 import { Eye, EyeOff, LogIn, UserPlus, Mail, KeyRound, Loader2, CheckCircle, MessageCircle, ArrowLeft } from "lucide-react";
 import { apiUrl, supabase } from "@/lib/supabase";
 import { Layout } from "@/components/layout/Layout";
+import { HeerLotusLogo, HeerInteractiveVastuCompass } from "@/components/shared/HeerIcons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -237,35 +238,20 @@ export default function LoginPage() {
 
   return (
     <Layout hideFooter>
-      <div className="min-h-[calc(100vh-64px)] flex items-center justify-center bg-gradient-to-br from-heer-cream via-heer-stone/30 to-heer-cream px-4 py-12 relative overflow-hidden">
-        <div className="absolute top-10 right-10 w-48 h-48 opacity-10 pointer-events-none">
-          <svg viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <circle cx="100" cy="100" r="90" stroke="#C05C32" strokeWidth="1" strokeDasharray="4 6"/>
-            <circle cx="100" cy="100" r="65" stroke="#C05C32" strokeWidth="0.8"/>
-            <circle cx="100" cy="100" r="40" stroke="#B8835A" strokeWidth="0.6" strokeDasharray="2 4"/>
-            <line x1="10" y1="100" x2="190" y2="100" stroke="#C05C32" strokeWidth="0.6"/>
-            <line x1="100" y1="10" x2="100" y2="190" stroke="#C05C32" strokeWidth="0.6"/>
-          </svg>
-        </div>
-        <div className="absolute bottom-10 left-10 w-32 h-32 opacity-10 pointer-events-none">
-          <svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <polygon points="50,5 55,45 50,55 45,45" fill="#C05C32"/>
-            <polygon points="50,95 45,55 50,45 55,55" fill="#7A6153"/>
-            <polygon points="5,50 45,45 55,50 45,55" fill="#7A6153"/>
-            <polygon points="95,50 55,55 45,50 55,45" fill="#C05C32"/>
-            <circle cx="50" cy="50" r="6" fill="#C05C32"/>
-          </svg>
+      <div className="min-h-[calc(100vh-64px)] flex items-center justify-center bg-heer-cream px-4 py-10 relative overflow-hidden">
+        <div className="absolute -top-12 -right-12 w-64 h-64 opacity-20 pointer-events-none">
+          <HeerInteractiveVastuCompass />
         </div>
 
-        <div className="w-full max-w-md relative">
-          <div className="text-center mb-8">
-            <Link to="/" className="inline-flex items-center gap-2 mb-6">
-              <div className="w-10 h-10 bg-heer-terra rounded-full flex items-center justify-center">
-                <span className="text-white font-heading font-bold text-base">H</span>
+        <div className="w-full max-w-md relative z-10">
+          <div className="text-center mb-6">
+            <Link to="/" className="inline-flex flex-col items-center gap-1.5 mb-4">
+              <div className="w-14 h-14 bg-white border border-heer-gold/40 rounded-full flex items-center justify-center shadow-sm">
+                <HeerLotusLogo className="w-10 h-7" />
               </div>
             </Link>
-            <h1 className="font-heading text-3xl text-heer-text">Welcome Back</h1>
-            <p className="font-body text-heer-muted mt-1 text-sm">Login or create your HEER account</p>
+            <h1 className="font-heading text-3xl text-heer-terra font-semibold">Welcome Back</h1>
+            <p className="font-body text-heer-muted mt-1 text-sm">Login or create your House of Remedies account</p>
           </div>
 
           <div className="bg-white border border-heer-sand rounded-2xl shadow-sm p-6">

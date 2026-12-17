@@ -259,7 +259,7 @@ export function CartDrawer() {
           name: "House of Remedies by HEER",
           description: `${items.length} item${items.length === 1 ? "" : "s"}`,
           order_id: orderData.razorpay_order_id,
-          theme: { color: "#C05C32" },
+          theme: { color: "#51283F" },
           prefill: { name, email, contact: phone },
           modal: {
             confirm_close: true,

@@ -1,10 +1,10 @@
 import { Link } from "react-router-dom";
-import { ArrowRight, CheckCircle, MessageCircle, Shield, Sparkles, Truck } from "lucide-react";
+import { ArrowRight, CheckCircle, Shield, Sparkles, Truck } from "lucide-react";
 import { Layout } from "@/components/layout/Layout";
 import { Seo } from "@/components/shared/Seo";
 import { Button } from "@/components/ui/button";
 import { formatWaHref, useWebsiteSettings } from "@/context/WebsiteSettingsContext";
-import { HeerLotusLogo, HeerVastuCompass } from "@/components/shared/HeerIcons";
+import { HeerLotusLogo, HeerVastuCompass, HeerWhatsAppIcon } from "@/components/shared/HeerIcons";
 import { HOR_CANONICAL_ORIGIN } from "@/lib/blog";
 
 export default function AboutPage() {
@@ -97,7 +97,7 @@ export default function AboutPage() {
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    <MessageCircle className="w-4 h-4 text-[#25D366]" /> Book Consultation
+                    <HeerWhatsAppIcon className="w-4 h-4 text-heer-terra" /> Book Consultation
                   </a>
                 </Button>
               </div>

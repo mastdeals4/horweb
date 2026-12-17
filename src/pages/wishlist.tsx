@@ -13,12 +13,12 @@ export default function WishlistPage() {
 
   return (
     <Layout>
-      <div className="bg-heer-cream min-h-screen">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+      <div className="bg-heer-cream min-h-[70vh]">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
           <div className="flex items-end justify-between mb-6 flex-wrap gap-3">
             <div>
-              <p className="font-accent text-heer-gold text-[10px] uppercase tracking-[0.22em] font-medium mb-1">Saved for you</p>
-              <h1 className="font-heading text-3xl text-heer-text">My Wishlist</h1>
+              <p className="font-accent text-heer-gold text-[10px] uppercase tracking-[0.22em] font-semibold mb-1">Saved for you</p>
+              <h1 className="font-heading text-3xl text-heer-terra font-semibold">My Wishlist</h1>
               <p className="font-body text-heer-muted text-sm mt-1">
                 {items.length} item{items.length === 1 ? "" : "s"} saved on this device.
               </p>

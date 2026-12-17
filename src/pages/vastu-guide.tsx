@@ -4,7 +4,7 @@ import { ArrowRight, Compass, Sparkles } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useWebsiteSettings, formatWaHref } from "@/context/WebsiteSettingsContext";
 import { Layout } from "@/components/layout/Layout";
-import { HeerVastuCompass } from "@/components/shared/HeerIcons";
+import { HeerInteractiveVastuCompass, HeerDirectionGlyph } from "@/components/shared/HeerIcons";
 import { Seo } from "@/components/shared/Seo";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
@@ -214,39 +214,42 @@ export default function VastuGuidePage() {
       />
 
       {/* Editorial Header */}
-      <section className="bg-heer-cream border-b border-heer-sand py-10 sm:py-12">
+      <section className="bg-heer-cream border-b border-heer-sand py-7 sm:py-9">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <p className="font-accent text-heer-gold text-[10px] uppercase tracking-[0.22em] font-semibold mb-2">
+          <p className="font-accent text-heer-gold text-[10px] uppercase tracking-[0.22em] font-semibold mb-1.5">
             Ancient Wisdom · Modern Homes
           </p>
-          <h1 className="font-heading text-4xl md:text-5xl font-semibold text-heer-terra mb-3">
+          <h1 className="font-heading text-3xl md:text-5xl font-semibold text-heer-terra mb-2.5">
             The Vastu Guide
           </h1>
-          <p className="font-body text-heer-muted text-base sm:text-lg max-w-2xl mx-auto">
+          <p className="font-body text-heer-muted text-sm sm:text-base max-w-2xl mx-auto">
             A practical guide to the 8 directions, elements, and remedies for a balanced and harmonious home.
           </p>
         </div>
       </section>
 
       {/* Interactive 8-Direction Compass Layout (matching reference) */}
-      <section className="py-12 bg-heer-cream">
+      <section className="py-8 sm:py-10 bg-heer-cream">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid lg:grid-cols-12 gap-6 items-center">
+          <div className="grid lg:grid-cols-12 gap-5 items-center">
             {/* Left column: NW, W, SW */}
-            <div className="lg:col-span-3 space-y-3 order-2 lg:order-1">
+            <div className="lg:col-span-3 space-y-2.5 order-2 lg:order-1">
               {leftDirs.map((d) => (
                 <button
                   key={d.name}
                   type="button"
                   onClick={() => setSelectedDir(d)}
-                  className={`w-full text-left p-4 rounded-xl border transition-all ${
+                  className={`w-full text-left p-3.5 rounded-xl border transition-all ${
                     selectedDir.name === d.name
                       ? "bg-white border-heer-terra shadow-sm ring-1 ring-heer-terra/20"
-                      : "bg-white/80 border-heer-sand hover:border-heer-gold"
+                      : "bg-white/85 border-heer-sand hover:border-heer-gold"
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <p className="font-heading text-base font-semibold text-heer-terra">{d.name}</p>
+                    <div className="flex items-center gap-2">
+                      <HeerDirectionGlyph direction={d.name} className="w-4 h-4 text-heer-terra shrink-0" />
+                      <p className="font-heading text-base font-semibold text-heer-terra">{d.name}</p>
+                    </div>
                     <span className="font-accent text-[10px] uppercase tracking-wider text-heer-gold">{d.element}</span>
                   </div>
                   <p className="font-body text-xs text-heer-muted mt-1">{d.governs}</p>
@@ -254,54 +257,69 @@ export default function VastuGuidePage() {
               ))}
             </div>
 
-            {/* Center: North + Compass + South */}
-            <div className="lg:col-span-6 flex flex-col items-center gap-4 order-1 lg:order-2">
+            {/* Center: North + Interactive Compass + South */}
+            <div className="lg:col-span-6 flex flex-col items-center gap-3.5 order-1 lg:order-2">
               <button
                 type="button"
                 onClick={() => setSelectedDir(northDir)}
-                className={`w-full max-w-xs text-center p-3.5 rounded-xl border transition-all ${
+                className={`w-full max-w-xs text-center p-3 rounded-xl border transition-all ${
                   selectedDir.name === northDir.name
                     ? "bg-white border-heer-terra shadow-sm ring-1 ring-heer-terra/20"
-                    : "bg-white/80 border-heer-sand hover:border-heer-gold"
+                    : "bg-white/85 border-heer-sand hover:border-heer-gold"
                 }`}
               >
-                <p className="font-heading text-base font-semibold text-heer-terra">{northDir.name} · {northDir.element}</p>
+                <div className="flex items-center justify-center gap-2">
+                  <HeerDirectionGlyph direction={northDir.name} className="w-4 h-4 text-heer-terra shrink-0" />
+                  <p className="font-heading text-base font-semibold text-heer-terra">{northDir.name} · {northDir.element}</p>
+                </div>
                 <p className="font-body text-xs text-heer-muted mt-0.5">{northDir.governs}</p>
               </button>
 
-              <div className="w-56 h-56 sm:w-64 sm:h-64">
-                <HeerVastuCompass />
+              <div className="w-60 h-60 sm:w-72 sm:h-72">
+                <HeerInteractiveVastuCompass
+                  selectedDirection={selectedDir.name}
+                  onSelectDirection={(dirName) => {
+                    const found = DIRECTIONS.find((item) => item.name === dirName);
+                    if (found) setSelectedDir(found);
+                  }}
+                />
               </div>
 
               <button
                 type="button"
                 onClick={() => setSelectedDir(southDir)}
-                className={`w-full max-w-xs text-center p-3.5 rounded-xl border transition-all ${
+                className={`w-full max-w-xs text-center p-3 rounded-xl border transition-all ${
                   selectedDir.name === southDir.name
                     ? "bg-white border-heer-terra shadow-sm ring-1 ring-heer-terra/20"
-                    : "bg-white/80 border-heer-sand hover:border-heer-gold"
+                    : "bg-white/85 border-heer-sand hover:border-heer-gold"
                 }`}
               >
-                <p className="font-heading text-base font-semibold text-heer-terra">{southDir.name} · {southDir.element}</p>
+                <div className="flex items-center justify-center gap-2">
+                  <HeerDirectionGlyph direction={southDir.name} className="w-4 h-4 text-heer-terra shrink-0" />
+                  <p className="font-heading text-base font-semibold text-heer-terra">{southDir.name} · {southDir.element}</p>
+                </div>
                 <p className="font-body text-xs text-heer-muted mt-0.5">{southDir.governs}</p>
               </button>
             </div>
 
             {/* Right column: NE, E, SE */}
-            <div className="lg:col-span-3 space-y-3 order-3">
+            <div className="lg:col-span-3 space-y-2.5 order-3">
               {rightDirs.map((d) => (
                 <button
                   key={d.name}
                   type="button"
                   onClick={() => setSelectedDir(d)}
-                  className={`w-full text-left p-4 rounded-xl border transition-all ${
+                  className={`w-full text-left p-3.5 rounded-xl border transition-all ${
                     selectedDir.name === d.name
                       ? "bg-white border-heer-terra shadow-sm ring-1 ring-heer-terra/20"
-                      : "bg-white/80 border-heer-sand hover:border-heer-gold"
+                      : "bg-white/85 border-heer-sand hover:border-heer-gold"
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <p className="font-heading text-base font-semibold text-heer-terra">{d.name}</p>
+                    <div className="flex items-center gap-2">
+                      <HeerDirectionGlyph direction={d.name} className="w-4 h-4 text-heer-terra shrink-0" />
+                      <p className="font-heading text-base font-semibold text-heer-terra">{d.name}</p>
+                    </div>
                     <span className="font-accent text-[10px] uppercase tracking-wider text-heer-gold">{d.element}</span>
                   </div>
                   <p className="font-body text-xs text-heer-muted mt-1">{d.governs}</p>
@@ -390,19 +408,22 @@ export default function VastuGuidePage() {
       </section>
 
       {/* Full Reference Accordion */}
-      <section className="py-12 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <h2 className="font-heading text-2xl md:text-3xl text-heer-terra font-semibold mb-6">
+      <section className="py-8 sm:py-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <h2 className="font-heading text-2xl md:text-3xl text-heer-terra font-semibold mb-5">
           Complete 8-Direction Reference
         </h2>
-        <Accordion type="single" collapsible className="space-y-2.5" data-testid="accordion-directions">
+        <Accordion type="single" collapsible className="space-y-2" data-testid="accordion-directions">
           {DIRECTIONS.map((dir) => (
             <div key={dir.name} className="border border-heer-sand rounded-xl overflow-hidden bg-white" data-testid={`accordion-direction-${dir.name.toLowerCase().replace("-", "")}`}>
               <AccordionItem value={dir.name} className="border-0">
-                <AccordionTrigger className="px-6 py-4 hover:no-underline">
+                <AccordionTrigger className="px-5 py-3.5 hover:no-underline">
                   <div className="flex items-center gap-3">
+                    <div className="w-8 h-8 rounded-lg bg-heer-cream border border-heer-sand flex items-center justify-center shrink-0">
+                      <HeerDirectionGlyph direction={dir.name} className="w-4 h-4 text-heer-terra" />
+                    </div>
                     <div className="text-left">
                       <p className="font-heading text-heer-text font-semibold text-base">{dir.name}</p>
-                      <p className="font-body text-heer-muted text-sm">{dir.governs}</p>
+                      <p className="font-body text-heer-muted text-xs sm:text-sm">{dir.governs}</p>
                     </div>
                     <Badge variant="outline" className="ml-3 hidden sm:inline-flex border-heer-gold/50 text-heer-gold">{dir.element}</Badge>
                   </div>
