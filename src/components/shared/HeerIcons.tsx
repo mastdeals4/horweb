@@ -105,19 +105,25 @@ export function HeerInteractiveVastuCompass({
         })}
       </g>
 
-      {/* Inner sacred Vastu mandala square & lotus petals */}
-      <circle cx="210" cy="210" r="108" fill="#F7F2EA" fillOpacity="0.65" stroke="#B58A50" strokeWidth="0.9" opacity="0.7" />
-      <rect
-        x="148"
-        y="148"
-        width="124"
-        height="124"
-        stroke="#B58A50"
-        strokeWidth="0.7"
-        strokeOpacity="0.38"
-        transform="rotate(45 210 210)"
-      />
-      <rect x="148" y="148" width="124" height="124" stroke="#C98F91" strokeWidth="0.7" strokeOpacity="0.35" />
+      {/* Inner sacred Vastu lotus petals & mandala ring */}
+      <circle cx="210" cy="210" r="112" fill="#F7F2EA" fillOpacity="0.72" stroke="#B58A50" strokeWidth="1" opacity="0.8" />
+      <circle cx="210" cy="210" r="96" stroke="#C98F91" strokeWidth="0.7" strokeDasharray="2 3" opacity="0.5" />
+      {/* 8-petal lotus wreath behind compass points (rotated 22.5deg between needles) */}
+      {Array.from({ length: 8 }).map((_, idx) => {
+        const angle = idx * 45 + 22.5;
+        return (
+          <g key={`petal-${idx}`} transform={`rotate(${angle} 210 210)`}>
+            <path
+              d="M210 108C225 130 227 162 210 182C193 162 195 130 210 108Z"
+              fill="#E8CBB5"
+              fillOpacity="0.52"
+              stroke="#B58A50"
+              strokeWidth="0.75"
+            />
+            <path d="M210 118V176" stroke="#C98F91" strokeWidth="0.65" strokeOpacity="0.65" />
+          </g>
+        );
+      })}
 
       {/* 8-point interactive directional needles */}
       {COMPASS_POINTS.map((pt) => {
